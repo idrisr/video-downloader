@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>URL Queue Capture Options</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        margin: 24px;
+        max-width: 520px;
+      }
+      label {
+        display: block;
+        font-weight: 600;
+        margin-top: 16px;
+      }
+      label input[type="radio"] {
+        margin-right: 8px;
+      }
+      input {
+        width: 100%;
+        padding: 8px;
+        font-size: 14px;
+        margin-top: 6px;
+        box-sizing: border-box;
+      }
+      button {
+        margin-top: 16px;
+        padding: 8px 12px;
+        font-size: 14px;
+      }
+      .status {
+        margin-top: 12px;
+        font-size: 13px;
+        color: #0b6b2f;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>URL Queue Capture</h1>
+    <p>Configure the native messaging host and optional shared secret.</p>
+
+    <label>Capture mode</label>
+    <label>
+      <input type="radio" name="mode" value="clipboard" />
+      Clipboard (default)
+    </label>
+    <label>
+      <input type="radio" name="mode" value="native" />
+      Native host
+    </label>
+
+    <label for="host">Native host name</label>
+    <input id="host" type="text" placeholder="com.local.urlqueue" />
+
+    <label for="secret">Shared secret (optional)</label>
+    <input id="secret" type="password" placeholder="Leave empty if unused" />
+
+    <button id="save" type="button">Save</button>
+    <div class="status" id="status" role="status"></div>
+
+    <script type="module" src="dist/options.js"></script>
+  </body>
+</html>

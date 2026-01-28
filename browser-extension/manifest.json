@@ -1,0 +1,25 @@
+{
+  "manifest_version": 2,
+  "name": "URL Queue Capture",
+  "version": "0.1.0",
+  "description": "Send the current tab URL to a local queue via native messaging.",
+  "permissions": ["activeTab", "tabs", "storage", "nativeMessaging", "clipboardWrite"],
+  "browser_action": {
+    "default_title": "Queue URL"
+  },
+  "background": {
+    "page": "background.html"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "commands": {
+    "capture-url": {
+      "suggested_key": {
+        "default": "Alt+Shift+U"
+      },
+      "description": "Queue current tab URL"
+    }
+  }
+}

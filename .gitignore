@@ -1,0 +1,9 @@
+/result
+/result-*
+/browser-extension/result
+/browser-extension/node_modules/
+/browser-extension/dist/
+.direnv/
+.DS_Store
+result
+session.yaml
