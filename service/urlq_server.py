@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from socketserver import ThreadingMixIn
 from typing import Any
+from urllib.parse import urlparse, urlunparse
 
 DEFAULT_HTTP_HOST = "127.0.0.1"
 DEFAULT_HTTP_PORT = 17845
@@ -46,43 +47,41 @@ def utc_now_iso() -> str:
 def open_db(db_path: str) -> sqlite3.Connection:
     ensure_parent(db_path)
     conn = sqlite3.connect(db_path, check_same_thread=False)
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS items (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            url TEXT NOT NULL,
-            title TEXT,
-            source TEXT,
-            captured_at TEXT,
-            status TEXT NOT NULL,
-            attempts INTEGER NOT NULL DEFAULT 0,
-            last_error TEXT
-        )
-
-        """
+    schema_path = os.environ.get("URLQ_SCHEMA") or os.path.join(
+        os.path.dirname(__file__),
+        "schema.sql",
     )
-    conn.execute(
-        """
-        CREATE TABLE IF NOT EXISTS events (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            item_id INTEGER,
-            ts TEXT NOT NULL,
-            type TEXT NOT NULL,
-            message TEXT,
-            FOREIGN KEY(item_id) REFERENCES items(id)
-        )
-        """
-    )
+    with open(schema_path, "r", encoding="utf-8") as handle:
+        conn.executescript(handle.read())
     conn.commit()
     return conn
 
 
 def normalize_url(url: str) -> str:
-    return url.strip()
+    trimmed = url.strip()
+    if not trimmed:
+        return ""
+    parsed = urlparse(trimmed)
+    if not parsed.scheme or not parsed.netloc:
+        return trimmed
+    scheme = parsed.scheme.lower()
+    netloc = parsed.netloc.lower()
+    if scheme == "http" and netloc.endswith(":80"):
+        netloc = netloc[:-3]
+    if scheme == "https" and netloc.endswith(":443"):
+        netloc = netloc[:-4]
+    normalized = parsed._replace(scheme=scheme, netloc=netloc, fragment="")
+    return urlunparse(normalized)
 
 
 def validate_url(url: str) -> bool:
-    return url.startswith("http://") or url.startswith("https://")
+    if not (url.startswith("http://") or url.startswith("https://")):
+        return False
+    parsed = urlparse(url)
+    if not parsed.hostname:
+        return False
+    host = parsed.hostname.lower()
+    return host == "youtube.com" or host.endswith(".youtube.com") or host == "youtu.be"
 
 
 class ThreadedHTTPServer(ThreadingMixIn, HTTPServer):
@@ -97,32 +96,57 @@ class UrlQueueService:
         self.lock = threading.Lock()
 
     def process(self, payload: dict[str, Any]) -> dict[str, Any]:
-        url = normalize_url(str(payload.get("url", "")))
+        raw_url = str(payload.get("url", "")).strip()
+        url = raw_url
         title = str(payload.get("title", ""))
         source = str(payload.get("source", ""))
         captured_at = str(payload.get("captured_at") or utc_now_iso())
+        normalized_url = normalize_url(url)
 
         if not url:
             return {"error": "missing_url"}
-        if not validate_url(url):
+        if not validate_url(normalized_url):
             return {"error": "invalid_url"}
 
+        now = utc_now_iso()
         with self.lock:
-            cur = self.conn.execute(
-                """
-                INSERT INTO items (url, title, source, captured_at, status)
-                VALUES (?, ?, ?, ?, 'queued')
-                """,
-                (url, title, source, captured_at),
-            )
-            item_id = cur.lastrowid
-            self.conn.execute(
-                "INSERT INTO events (item_id, ts, type, message) VALUES (?, ?, ?, ?)",
-                (item_id, utc_now_iso(), "ingest", "queued"),
-            )
+            try:
+                cur = self.conn.execute(
+                    """
+                    INSERT INTO urlq_queue (
+                        url, normalized_url, title, source,
+                        created_at, updated_at, status, attempts,
+                        last_error, next_attempt_at
+                    )
+                    VALUES (?, ?, ?, ?, ?, ?, 'queued', 0, NULL, NULL)
+                    """,
+                    (url, normalized_url, title, source, captured_at, now),
+                )
+                item_id = cur.lastrowid
+                status = "queued"
+            except sqlite3.IntegrityError:
+                row = self.conn.execute(
+                    """
+                    SELECT id, status
+                    FROM urlq_queue
+                    WHERE normalized_url = ?
+                    """,
+                    (normalized_url,),
+                ).fetchone()
+                if not row:
+                    return {"error": "duplicate_url"}
+                item_id, status = row
+                self.conn.execute(
+                    """
+                    UPDATE urlq_queue
+                    SET updated_at = ?
+                    WHERE id = ?
+                    """,
+                    (now, item_id),
+                )
             self.conn.commit()
 
-        return {"id": item_id, "status": "queued"}
+        return {"id": item_id, "status": status}
 
 
 class UrlQueueHandler(BaseHTTPRequestHandler):

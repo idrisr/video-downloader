@@ -16,6 +16,7 @@
           name = "urlq-server";
           runtimeInputs = [ pkgs.python3 ];
           text = ''
+            export URLQ_SCHEMA=${./service/schema.sql}
             exec ${pkgs.python3}/bin/python3 ${./service/urlq_server.py} "$@"
           '';
         };
@@ -24,6 +25,19 @@
           name = "urlq-server-logged";
           text = ''
             URLQ_LOG=1 exec ${pkgs.lib.getExe urlq-server} "$@"
+          '';
+        };
+
+        urlq-query = pkgs.writeShellApplication {
+          name = "urlq-query";
+          runtimeInputs = [ pkgs.sqlite ];
+          text = ''
+            db_path="''${URLQ_DB:-$HOME/.local/share/urlqueue/queue.db}"
+            if [ "$#" -gt 0 ]; then
+              exec sqlite3 -header -column "$db_path" "$@"
+            fi
+            exec sqlite3 -header -column "$db_path" \
+              "SELECT id, status, created_at, url FROM urlq_queue ORDER BY id DESC LIMIT 50;"
           '';
         };
 
@@ -68,6 +82,11 @@
         urlq-server-logged = {
           type = "app";
           program = "${pkgs.lib.getExe self.packages.${system}.urlq-server-logged}";
+        };
+
+        urlq-query = {
+          type = "app";
+          program = "${pkgs.lib.getExe self.packages.${system}.urlq-query}";
         };
       };
     };
