@@ -34,7 +34,7 @@ Note: This extension is Firefox-only and uses MV2 (background page).
 
 The badge shows `OK` on success or `ERR` on failure.
 
-## Clipboard Mode (Default)
+## Clipboard Mode
 Open the extension options and set Capture mode to "Clipboard". When you click
 the button or use the shortcut, the active tab URL is copied to your clipboard.
 

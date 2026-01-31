@@ -1,65 +1,126 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>URL Queue Capture Options</title>
-    <style>
-      body {
-        font-family: Arial, sans-serif;
-        margin: 24px;
-        max-width: 520px;
-      }
-      label {
-        display: block;
-        font-weight: 600;
-        margin-top: 16px;
-      }
-      label input[type="radio"] {
-        margin-right: 8px;
-      }
-      input {
-        width: 100%;
-        padding: 8px;
-        font-size: 14px;
-        margin-top: 6px;
-        box-sizing: border-box;
-      }
-      button {
-        margin-top: 16px;
-        padding: 8px 12px;
-        font-size: 14px;
-      }
-      .status {
-        margin-top: 12px;
-        font-size: 13px;
-        color: #0b6b2f;
-      }
-    </style>
-  </head>
-  <body>
-    <h1>URL Queue Capture</h1>
-    <p>Configure the native messaging host and optional shared secret.</p>
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<title>URL Queue Capture Options</title>
+		<style>
+			body {
+				font-family: Arial, sans-serif;
+				margin: 24px;
+				max-width: 520px;
+			}
+			.section {
+				margin-top: 20px;
+				padding-top: 8px;
+				border-top: 1px solid #e6e6e6;
+			}
+			.section:first-of-type {
+				border-top: none;
+				padding-top: 0;
+			}
+			legend {
+				font-weight: 700;
+				margin-bottom: 8px;
+			}
+			.radio-group {
+				display: flex;
+				flex-direction: column;
+				gap: 12px;
+			}
+			.radio-option {
+				display: flex;
+				align-items: flex-start;
+				gap: 10px;
+				font-weight: 600;
+			}
+			.radio-option input[type="radio"] {
+				margin-top: 4px;
+			}
+			.radio-title {
+				font-weight: 600;
+			}
+			.radio-desc {
+				margin-top: 2px;
+				font-weight: 400;
+				font-size: 13px;
+				color: #555;
+			}
+			input {
+				width: 100%;
+				padding: 8px;
+				font-size: 14px;
+				margin-top: 6px;
+				box-sizing: border-box;
+			}
+			.field {
+				margin-top: 12px;
+			}
+			.field label {
+				display: block;
+				font-weight: 600;
+				margin-bottom: 4px;
+			}
+			button {
+				margin-top: 16px;
+				padding: 8px 12px;
+				font-size: 14px;
+			}
+			.status {
+				margin-top: 12px;
+				font-size: 13px;
+				color: #0b6b2f;
+			}
+			.hint {
+				margin-top: 8px;
+				font-size: 13px;
+				color: #555;
+			}
+			#native-settings {
+				margin-top: 12px;
+			}
+		</style>
+	</head>
+	<body>
+		<h1>URL Queue Capture</h1>
+		<p>Choose how the extension captures URLs.</p>
 
-    <label>Capture mode</label>
-    <label>
-      <input type="radio" name="mode" value="clipboard" />
-      Clipboard (default)
-    </label>
-    <label>
-      <input type="radio" name="mode" value="native" />
-      Native host
-    </label>
+		<fieldset class="section">
+			<legend>Capture mode</legend>
+			<div class="radio-group">
+				<label class="radio-option">
+					<input type="radio" name="mode" value="clipboard">
+					<div>
+						<div class="radio-title">Copy to clipboard</div>
+						<div class="radio-desc">Fast and simple; no local service required.</div>
+					</div>
+				</label>
+				<label class="radio-option">
+					<input type="radio" name="mode" value="native">
+					<div>
+						<div class="radio-title">Send to native host</div>
+						<div class="radio-desc">Sends the URL to your local service.</div>
+					</div>
+				</label>
+			</div>
+			<div class="hint" id="mode-hint"></div>
+		</fieldset>
 
-    <label for="host">Native host name</label>
-    <input id="host" type="text" placeholder="com.local.urlqueue" />
+		<div id="native-settings">
+			<div class="field">
+				<label for="host">Native host name</label>
+				<input id="host" type="text" placeholder="com.local.urlqueue">
+			</div>
 
-    <label for="secret">Shared secret (optional)</label>
-    <input id="secret" type="password" placeholder="Leave empty if unused" />
+			<div class="field">
+				<label for="secret">Shared secret (optional)</label>
+				<input id="secret" type="password" placeholder="Leave empty if unused">
+			</div>
+		</div>
 
-    <button id="save" type="button">Save</button>
-    <div class="status" id="status" role="status"></div>
+		<button id="save" type="button">Save</button>
+		<div class="status" id="status" role="status"></div>
 
-    <script type="module" src="dist/options.js"></script>
-  </body>
+		<script type="module" src="dist/options.js"></script>
+	</body>
 </html>

@@ -1,0 +1,90 @@
+\documentclass[openany, 12pt]{book}
+\input{preamble}
+\title{Browser Vibe Extension}
+\author{Idris}
+\date{January 2026}
+
+\input{glossary}
+\makeglossaries
+
+\begin{document}
+\tableofcontents
+
+\chapter{Browser Extension}
+\section{Purpose}
+The browser extension captures the active tab URL. In clipboard mode it copies
+the URL to the clipboard; in native host mode it sends the URL to the local
+native messaging host for ingestion.
+
+\chapter{System Components}
+\section{Native Messaging Host}
+The native messaging host is a small local program registered with Firefox.
+When the extension calls native messaging, Firefox launches this program and
+passes JSON payloads over stdin/stdout. The host forwards each payload to the
+local ingest socket server.
+
+\section{Ingest Socket Server}
+The ingest server listens on a Unix domain socket and accepts JSON messages. It
+validates URLs and writes them into the SQLite queue database. It returns a
+small JSON response with the queue id and status.
+
+\section{SQLite Queue Database}
+The queue database stores captured URLs and their processing status. This is a
+simple SQLite file under the user home directory.
+
+\section{Systemd User Service}
+The systemd user service is an optional wrapper to keep the ingest server
+running in the background. It restarts on failure and runs with the user's
+permissions.
+
+\section{Nix Flake Packages}
+The Nix flake provides reproducible builds for the extension and the local
+services. It also provides a dev shell with Node.js, TypeScript, and Python.
+
+\chapter{Firefox Add-on Types}
+\begin{tabular}{p{0.28\textwidth} p{0.68\textwidth}}
+  \toprule
+  \textbf{Type}           & \textbf{Description}                                                        \\
+  \midrule
+  Extension               & JavaScript-based add-on that uses browser extension APIs.                   \\
+  Theme                   & Visual styling that changes the browser appearance.                         \\
+  Language pack           & Localization files that add a new UI language.                              \\
+  Temporary add-on        & Unpacked add-on loaded for the current session only.                        \\
+  Signed add-on           & Permanently installable add-on signed by Mozilla (AMO or self-distributed). \\
+  Policy-installed add-on & Managed installation via enterprise policies.                               \\
+  Built-in/system add-on  & Mozilla-provided add-ons bundled with Firefox.                              \\
+  \bottomrule
+\end{tabular}
+
+\chapter{Signing an XPI (Unlisted)}
+Firefox Stable requires signed add-ons for permanent installation. The usual
+flow is to build an XPI and submit it to Mozilla's signing service as
+unlisted, then install the signed XPI.
+
+\section{High-Level Steps}
+\begin{enumerate}
+  \item Create an AMO account and API key/secret.
+  \item Build the XPI package.
+  \item Use \texttt{web-ext sign} to upload for signing (unlisted).
+  \item Download and install the signed XPI.
+\end{enumerate}
+
+\section{Example Commands}
+\begin{verbatim}
+cd browser-extension
+npm run build
+web-ext build --overwrite-dest
+web-ext sign --channel=unlisted --api-key "$AMO_KEY" --api-secret "$AMO_SECRET"
+\end{verbatim}
+
+The signed XPI will be saved in \texttt{web-ext-artifacts/}. Install that file
+in Firefox to avoid temporary add-on loading each session.
+
+\glsaddallunused{}
+
+\clearpage
+\printglossaries
+
+% \printbibliography{}
+\printindex{}
+\end{document}

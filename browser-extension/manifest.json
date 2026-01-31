@@ -4,6 +4,11 @@
   "version": "0.1.0",
   "description": "Send the current tab URL to a local queue via native messaging.",
   "permissions": ["activeTab", "tabs", "storage", "nativeMessaging", "clipboardWrite"],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "urlq@local"
+    }
+  },
   "browser_action": {
     "default_title": "Queue URL"
   },

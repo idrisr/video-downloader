@@ -17,7 +17,7 @@ type CapturePayload = {
   secret?: string;
 };
 
-const DEFAULT_MODE: Settings["mode"] = "clipboard";
+const DEFAULT_MODE: Settings["mode"] = "native";
 
 function getSettings(): Promise<Settings> {
   return new Promise((resolve) => {

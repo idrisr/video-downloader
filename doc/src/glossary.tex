@@ -1,0 +1,127 @@
+\newglossaryentry{native host}{
+	name={native host},
+	description={
+			a local program registered with the browser for native messaging; it is
+			launched by the browser and communicates with the extension over
+			stdin/stdout to bridge the sandbox and local system services
+		}
+}
+
+\newglossaryentry{mv2}{
+	name={MV2},
+	description={
+			Manifest Version 2; the extension manifest format that uses background
+			pages/scripts instead of service workers
+		}
+}
+
+\newglossaryentry{mv3}{
+	name={MV3},
+	description={
+			Manifest Version 3; the extension manifest format that uses service
+			workers and updated permission models
+		}
+}
+
+\newglossaryentry{browser extension}{
+	name={browser extension},
+	description={
+			a small program that runs inside the browser and uses extension APIs to
+			add features or integrate with local services
+		}
+}
+
+\newglossaryentry{manifest}{
+	name={manifest.json},
+	description={
+			the extension metadata file that declares permissions, scripts, and entry
+			points
+		}
+}
+
+\newglossaryentry{background page}{
+	name={background page},
+	description={
+			a persistent hidden page used by MV2 extensions to handle events and run
+			background logic
+		}
+}
+\newglossaryentry{service worker}{
+	name={service worker},
+	description={
+			an event-driven background script used by MV3 extensions and web pages; it
+			has no DOM access and starts on demand
+		}
+}
+
+\newglossaryentry{native messaging}{
+	name={native messaging},
+	description={
+			the browser mechanism that lets an extension communicate with a local
+			native host over stdin/stdout
+		}
+}
+
+\newglossaryentry{unix socket}{
+	name={Unix domain socket},
+	description={
+			a local inter-process communication endpoint represented by a filesystem
+			path
+		}
+}
+
+\newglossaryentry{sqlite}{
+	name={SQLite},
+	description={
+			a lightweight file-based relational database used to store the URL queue
+		}
+}
+
+\newglossaryentry{systemd user service}{
+	name={systemd user service},
+	description={
+			a per-user background service managed by systemd that can start, stop, and
+			restart local daemons
+		}
+}
+
+\newglossaryentry{clipboard mode}{
+	name={clipboard mode},
+	description={
+			an extension mode where the current tab URL is copied to the clipboard
+			instead of being sent to the native host
+		}
+}
+
+\newglossaryentry{temporary add-on}{
+	name={temporary add-on},
+	description={
+			a Firefox development install that loads an unpacked extension for the
+			current browser session
+		}
+}
+
+\newglossaryentry{extension id}{
+	name={extension ID},
+	description={
+			the unique identifier assigned by Firefox to an installed extension; it
+			is required in the native messaging host manifest under
+			allowed\_extensions
+		}
+}
+
+\newglossaryentry{amo}{
+	name={AMO},
+	description={
+			Add-ons for Mozilla; Mozilla's official site and signing service for
+			Firefox add-ons
+		}
+}
+
+\newglossaryentry{self-hosted signed xpi}{
+	name={self-hosted signed XPI},
+	description={
+			an extension package signed by Mozilla but distributed outside AMO,
+			allowing permanent installation on Firefox Stable
+		}
+}
