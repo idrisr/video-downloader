@@ -13,5 +13,5 @@ $clean_ext .= ' %R.gls %R.glo %R.glg %R.acn %R.acr %R.alg %R.ist %R.xdy';
 
 sub makeglossaries {
     my ($base_name, $path) = fileparse( $_[0] );
-    system("makeglossaries -d build $base_name");
+    system("cd build && makeglossaries $base_name");
 }

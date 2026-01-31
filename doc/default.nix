@@ -34,7 +34,7 @@ stdenvNoCC.mkDerivation {
     latexmk 00-main.tex
   '';
   installPhase = ''
-    mkdir -p $out
+    mkdir --parents $out
     mv build/00-main.pdf $out/
   '';
 }

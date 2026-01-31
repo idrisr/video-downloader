@@ -4,8 +4,8 @@
   "private": true,
   "description": "Browser extension to send URLs to a local queue via localhost HTTP.",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
-    "watch": "tsc -p tsconfig.json --watch"
+    "build": "tsc --project tsconfig.json",
+    "watch": "tsc --project tsconfig.json --watch"
   },
   "devDependencies": {
     "@types/chrome": "^0.0.254",
