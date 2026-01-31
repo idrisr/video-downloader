@@ -76,7 +76,7 @@
 				font-size: 13px;
 				color: #555;
 			}
-			#native-settings {
+			#http-settings {
 				margin-top: 12px;
 			}
 		</style>
@@ -96,25 +96,25 @@
 					</div>
 				</label>
 				<label class="radio-option">
-					<input type="radio" name="mode" value="native">
+					<input type="radio" name="mode" value="http">
 					<div>
-						<div class="radio-title">Send to native host</div>
-						<div class="radio-desc">Sends the URL to your local service.</div>
+						<div class="radio-title">Send to local API</div>
+						<div class="radio-desc">Sends the URL to a localhost HTTP service.</div>
 					</div>
 				</label>
 			</div>
 			<div class="hint" id="mode-hint"></div>
 		</fieldset>
 
-		<div id="native-settings">
+		<div id="http-settings">
 			<div class="field">
-				<label for="host">Native host name</label>
-				<input id="host" type="text" placeholder="com.local.urlqueue">
+				<label for="endpoint">Endpoint URL</label>
+				<input id="endpoint" type="text" placeholder="http://127.0.0.1:17845/ingest">
 			</div>
 
 			<div class="field">
-				<label for="secret">Shared secret (optional)</label>
-				<input id="secret" type="password" placeholder="Leave empty if unused">
+				<label for="token">Auth token (optional)</label>
+				<input id="token" type="password" placeholder="Leave empty if unused">
 			</div>
 		</div>
 

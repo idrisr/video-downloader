@@ -13,20 +13,14 @@
 \chapter{Browser Extension}
 \section{Purpose}
 The browser extension captures the active tab URL. In clipboard mode it copies
-the URL to the clipboard; in native host mode it sends the URL to the local
-native messaging host for ingestion.
+the URL to the clipboard; in local API mode it sends the URL to a localhost
+HTTP ingest service.
 
 \chapter{System Components}
-\section{Native Messaging Host}
-The native messaging host is a small local program registered with Firefox.
-When the extension calls native messaging, Firefox launches this program and
-passes JSON payloads over stdin/stdout. The host forwards each payload to the
-local ingest socket server.
-
-\section{Ingest Socket Server}
-The ingest server listens on a Unix domain socket and accepts JSON messages. It
-validates URLs and writes them into the SQLite queue database. It returns a
-small JSON response with the queue id and status.
+\section{Local HTTP Ingest Service}
+The ingest server listens on \texttt{127.0.0.1} and accepts JSON messages over
+HTTP. It validates URLs and writes them into the SQLite queue database. It
+returns a small JSON response with the queue id and status.
 
 \section{SQLite Queue Database}
 The queue database stores captured URLs and their processing status. This is a
@@ -71,8 +65,7 @@ unlisted, then install the signed XPI.
 
 \section{Example Commands}
 \begin{verbatim}
-cd browser-extension
-npm run build
+nix build .#browser-extension
 web-ext build --overwrite-dest
 web-ext sign --channel=unlisted --api-key "$AMO_KEY" --api-secret "$AMO_SECRET"
 \end{verbatim}

@@ -1,20 +1,20 @@
 export {};
 
 type Settings = {
-  mode: "clipboard" | "native";
-  host: string;
-  secret: string;
+  mode: "clipboard" | "http";
+  endpoint: string;
+  token: string;
 };
 
-const DEFAULT_HOST = "com.local.urlqueue";
-const DEFAULT_MODE: Settings["mode"] = "native";
+const DEFAULT_ENDPOINT = "http://127.0.0.1:17845/ingest";
+const DEFAULT_MODE: Settings["mode"] = "http";
 
-const hostInput = document.getElementById("host") as HTMLInputElement | null;
-const secretInput = document.getElementById("secret") as HTMLInputElement | null;
+const endpointInput = document.getElementById("endpoint") as HTMLInputElement | null;
+const tokenInput = document.getElementById("token") as HTMLInputElement | null;
 const saveButton = document.getElementById("save") as HTMLButtonElement | null;
 const statusEl = document.getElementById("status") as HTMLDivElement | null;
 const modeHintEl = document.getElementById("mode-hint") as HTMLDivElement | null;
-const nativeSettingsEl = document.getElementById("native-settings") as HTMLDivElement | null;
+const httpSettingsEl = document.getElementById("http-settings") as HTMLDivElement | null;
 const modeInputs = Array.from(
   document.querySelectorAll<HTMLInputElement>('input[name="mode"]')
 );
@@ -33,12 +33,15 @@ function setStatus(message: string): void {
 
 function loadSettings(): Promise<Settings> {
   return new Promise((resolve) => {
-    chrome.storage.local.get(["mode", "host", "secret"], (result) => {
-      const modeValue = result.mode === "native" ? "native" : DEFAULT_MODE;
+    chrome.storage.local.get(["mode", "endpoint", "token"], (result) => {
+      const modeValue = result.mode === "clipboard" ? "clipboard" : DEFAULT_MODE;
       resolve({
         mode: modeValue,
-        host: typeof result.host === "string" && result.host.length > 0 ? result.host : DEFAULT_HOST,
-        secret: typeof result.secret === "string" ? result.secret : "",
+        endpoint:
+          typeof result.endpoint === "string" && result.endpoint.length > 0
+            ? result.endpoint
+            : DEFAULT_ENDPOINT,
+        token: typeof result.token === "string" ? result.token : "",
       });
     });
   });
@@ -56,37 +59,37 @@ async function init(): Promise<void> {
     input.checked = input.value === settings.mode;
   }
   updateModeUi(settings.mode);
-  if (hostInput) hostInput.value = settings.host;
-  if (secretInput) secretInput.value = settings.secret;
+  if (endpointInput) endpointInput.value = settings.endpoint;
+  if (tokenInput) tokenInput.value = settings.token;
 }
 
 function updateModeUi(mode: Settings["mode"]): void {
-  const isNative = mode === "native";
-  if (nativeSettingsEl) {
-    nativeSettingsEl.style.opacity = isNative ? "1" : "0.6";
+  const isHttp = mode === "http";
+  if (httpSettingsEl) {
+    httpSettingsEl.style.opacity = isHttp ? "1" : "0.6";
   }
-  if (hostInput) hostInput.disabled = !isNative;
-  if (secretInput) secretInput.disabled = !isNative;
+  if (endpointInput) endpointInput.disabled = !isHttp;
+  if (tokenInput) tokenInput.disabled = !isHttp;
   if (modeHintEl) {
-    modeHintEl.textContent = isNative
-      ? "Native host mode sends the URL to your local service."
+    modeHintEl.textContent = isHttp
+      ? "Local API mode sends the URL to your local HTTP service."
       : "Clipboard mode copies the URL to your clipboard.";
   }
 }
 
 saveButton?.addEventListener("click", async () => {
   const selectedMode =
-    modeInputs.find((input) => input.checked)?.value === "native" ? "native" : DEFAULT_MODE;
-  const host = hostInput?.value.trim() || DEFAULT_HOST;
-  const secret = secretInput?.value.trim() || "";
-  await saveSettings({ mode: selectedMode, host, secret });
+    modeInputs.find((input) => input.checked)?.value === "clipboard" ? "clipboard" : DEFAULT_MODE;
+  const endpoint = endpointInput?.value.trim() || DEFAULT_ENDPOINT;
+  const token = tokenInput?.value.trim() || "";
+  await saveSettings({ mode: selectedMode, endpoint, token });
   updateModeUi(selectedMode);
   setStatus("Saved.");
 });
 
 for (const input of modeInputs) {
   input.addEventListener("change", () => {
-    const mode = input.value === "native" ? "native" : DEFAULT_MODE;
+    const mode = input.value === "clipboard" ? "clipboard" : DEFAULT_MODE;
     updateModeUi(mode);
   });
 }

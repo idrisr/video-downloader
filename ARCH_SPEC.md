@@ -24,31 +24,23 @@ directly from the browser and feed them to a local batch processor.
 5. User can view status in a simple local dashboard or CLI.
 
 ## 5) System Overview
-The system is composed of five primary parts:
+The system is composed of four primary parts:
 - Browser extension (capture)
-- Native messaging host (browser-to-local bridge)
-- Local ingest socket service (queue insert)
+- Local HTTP ingest service (queue insert)
 - Durable queue + state store (persistence)
 - Worker process (batch execution)
 
 ## 6) Component Details
 
 ### 6.1 Browser Extension
-- Minimal MV3 extension (Chromium) and MV3-compatible for Firefox if desired.
+- Minimal MV2/MV3 extension (Firefox/Chromium).
 - Toolbar button + optional keyboard shortcut.
 - Captures the active tab URL and title.
-- Sends JSON payload to the native messaging host.
-- Handles errors (no local helper running) with a user-facing notification.
+- Sends JSON payload to a localhost HTTP endpoint.
+- Handles errors (no local service running) with a user-facing notification.
 
-### 6.2 Native Messaging Host (Bridge)
-- Small local helper binary registered with the browser's native messaging system.
-- Receives JSON payload from the extension.
-- Writes payload to a local Unix domain socket for ingestion.
-- If the socket is unavailable, returns an error to the extension.
-
-### 6.3 Local Ingest Socket Service
-- Lightweight local daemon listening on a Unix domain socket (e.g., `~/.local/share/url-queue.sock`).
-- Socket permissions restrict access to the local user.
+### 6.2 Local HTTP Ingest Service
+- Lightweight local daemon listening on `127.0.0.1:<port>` (default `17845`).
 - Accepts JSON body:
   ```json
   {
@@ -61,7 +53,7 @@ The system is composed of five primary parts:
 - Normalizes and validates URLs.
 - Inserts into queue store and returns a request id.
 
-### 6.4 Queue + State Store
+### 6.3 Queue + State Store
 - SQLite database stored in user home (e.g., `~/.local/share/url-queue.db`).
 - Tables:
   - `items(id, url, title, source, captured_at, status, attempts, last_error)`
@@ -69,7 +61,7 @@ The system is composed of five primary parts:
 - Status values: `queued`, `in_progress`, `done`, `failed`, `canceled`.
 - Supports idempotency by unique index on normalized url + day bucket if desired.
 
-### 6.5 Worker / Batch Processor
+### 6.4 Worker / Batch Processor
 - Background service that polls the queue (or uses DB triggers).
 - Runs user-defined command on each URL, e.g.:
   ```sh
@@ -80,29 +72,34 @@ The system is composed of five primary parts:
 
 ## 7) Service Management
 - systemd user services:
-  - `url-ingest.service` (Unix socket daemon)
+  - `url-ingest.service` (HTTP ingest daemon)
   - `url-worker.service` (queue worker)
 - systemd timer optional for periodic cleanup / retry.
 - Logs via journald; optional rotating log files for batch output.
 
 ## 8) Security Considerations
-- Unix socket with `0600` permissions (owner-only).
-- Optional per-install shared secret between extension and native host.
+- Bind HTTP server to `127.0.0.1` only.
+- Optional shared token in `Authorization: Bearer <token>`.
 - Rate limit per minute to mitigate accidental loops.
 - Validate URL scheme (`http`/`https` only by default).
 - Optional allowlist/denylist.
 
 ## 9) Interfaces
 
-### 9.1 Socket Protocol
-- Transport: Unix domain socket, JSON messages delimited by newlines.
+### 9.1 HTTP API
+- Endpoint: `POST /ingest`
 - Request:
   ```json
-  { "type": "ingest", "payload": { ... } }
+  {
+    "url": "https://example.com/watch?v=123",
+    "title": "Example Title",
+    "source": "browser-extension",
+    "captured_at": "2026-01-28T12:34:56Z"
+  }
   ```
 - Response:
   ```json
-  { "id": "...", "status": "queued" }
+  { "id": 123, "status": "queued" }
   ```
 ### 9.2 Local Control Interface (Optional)
 - CLI queries the SQLite DB directly for list/retry/cancel.
@@ -114,14 +111,13 @@ The system is composed of five primary parts:
 - `urlq cancel <id>`
 
 ## 10) Data Flow
-Browser -> Native messaging host -> Unix socket ingest -> SQLite queue -> Worker -> Batch program
+Browser -> Local HTTP ingest -> SQLite queue -> Worker -> Batch program
 
 ## 11) Deployment Steps (Local)
 1. Install the extension (dev mode or packaged).
-2. Install the native messaging host (and register it with the browser).
-3. Install the local service binaries.
-4. Run `systemctl --user enable --now url-ingest.service url-worker.service`.
-5. Configure any shared secret in extension options (optional).
+2. Install the local service binaries.
+3. Run `systemctl --user enable --now url-ingest.service url-worker.service`.
+4. Configure the local API endpoint and token in extension options (optional).
 
 ## 12) Open Questions
 - Which browser(s) to support first (Chrome vs Firefox)?

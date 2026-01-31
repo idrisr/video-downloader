@@ -1,9 +1,8 @@
-\newglossaryentry{native host}{
-	name={native host},
+\newglossaryentry{local api}{
+	name={local API},
 	description={
-			a local program registered with the browser for native messaging; it is
-			launched by the browser and communicates with the extension over
-			stdin/stdout to bridge the sandbox and local system services
+			a localhost HTTP endpoint used by the extension to enqueue URLs into the
+			local queue service
 		}
 }
 
@@ -54,22 +53,6 @@
 		}
 }
 
-\newglossaryentry{native messaging}{
-	name={native messaging},
-	description={
-			the browser mechanism that lets an extension communicate with a local
-			native host over stdin/stdout
-		}
-}
-
-\newglossaryentry{unix socket}{
-	name={Unix domain socket},
-	description={
-			a local inter-process communication endpoint represented by a filesystem
-			path
-		}
-}
-
 \newglossaryentry{sqlite}{
 	name={SQLite},
 	description={
@@ -89,7 +72,7 @@
 	name={clipboard mode},
 	description={
 			an extension mode where the current tab URL is copied to the clipboard
-			instead of being sent to the native host
+			instead of being sent to the local API
 		}
 }
 
@@ -105,8 +88,7 @@
 	name={extension ID},
 	description={
 			the unique identifier assigned by Firefox to an installed extension; it
-			is required in the native messaging host manifest under
-			allowed\_extensions
+			is used for signing and updates
 		}
 }
 

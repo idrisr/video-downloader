@@ -2,7 +2,7 @@
   "name": "url-queue-capture",
   "version": "0.1.0",
   "private": true,
-  "description": "Browser extension to send URLs to a local queue via native messaging.",
+  "description": "Browser extension to send URLs to a local queue via localhost HTTP.",
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "watch": "tsc -p tsconfig.json --watch"

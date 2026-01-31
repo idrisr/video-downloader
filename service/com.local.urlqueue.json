@@ -1,9 +1,0 @@
-{
-  "name": "com.local.urlqueue",
-  "description": "URL queue native messaging host",
-  "path": "/home/hippoid/fun/video-downloader/service/urlq_native_host.py",
-  "type": "stdio",
-  "allowed_extensions": [
-    "urlq@local"
-  ]
-}

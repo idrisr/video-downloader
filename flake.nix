@@ -12,39 +12,18 @@
     in
     {
       packages.${system} = rec {
-        native-host = pkgs.writeShellApplication {
-          name = "urlq-native-host";
+        urlq-server = pkgs.writeShellApplication {
+          name = "urlq-server";
           runtimeInputs = [ pkgs.python3 ];
           text = ''
-            exec ${pkgs.python3}/bin/python3 ${./service/urlq_native_host.py} "$@"
+            exec ${pkgs.python3}/bin/python3 ${./service/urlq_server.py} "$@"
           '';
         };
 
-        native-host-manifest = (pkgs.formats.json { }).generate "com.local.urlqueue.json" {
-          name = "com.local.urlqueue";
-          description = "URL queue native messaging host";
-          path = "${pkgs.lib.getExe native-host}";
-          type = "stdio";
-          allowed_extensions = [ "urlq@local" ];
-        };
-
-        native-host-manifest-install = pkgs.writeShellApplication {
-          name = "urlq-install-native-host-manifest";
-          runtimeInputs = [ pkgs.coreutils ];
+        urlq-server-logged = pkgs.writeShellApplication {
+          name = "urlq-server-logged";
           text = ''
-            target_dir="$HOME/.mozilla/native-messaging-hosts"
-            target_file="$target_dir/com.local.urlqueue.json"
-            install -d "$target_dir"
-            install -m 0644 ${native-host-manifest} "$target_file"
-            echo "Installed manifest to $target_file"
-          '';
-        };
-
-        socket-echo = pkgs.writeShellApplication {
-          name = "urlq-socket-echo";
-          runtimeInputs = [ pkgs.python3 ];
-          text = ''
-            exec ${pkgs.python3}/bin/python3 ${./service/urlq_socket_echo.py} "$@"
+            URLQ_LOG=1 exec ${pkgs.lib.getExe urlq-server} "$@"
           '';
         };
 
@@ -75,18 +54,20 @@
           '';
         };
 
-        default = native-host-manifest-install;
+        default = browser-extension;
       };
 
-      apps.${system} = {
-        default = {
+      apps.${system} = rec {
+        default = urlq-server-logged;
+
+        urlq-server = {
           type = "app";
-          program = "${pkgs.lib.getExe self.packages.${system}.native-host-manifest-install}";
+          program = "${pkgs.lib.getExe self.packages.${system}.urlq-server}";
         };
 
-        socket-echo = {
+        urlq-server-logged = {
           type = "app";
-          program = "${pkgs.lib.getExe self.packages.${system}.socket-echo}";
+          program = "${pkgs.lib.getExe self.packages.${system}.urlq-server-logged}";
         };
       };
     };

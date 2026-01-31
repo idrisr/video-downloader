@@ -2,8 +2,15 @@
   "manifest_version": 2,
   "name": "URL Queue Capture",
   "version": "0.1.0",
-  "description": "Send the current tab URL to a local queue via native messaging.",
-  "permissions": ["activeTab", "tabs", "storage", "nativeMessaging", "clipboardWrite"],
+  "description": "Send the current tab URL to a local queue via localhost HTTP.",
+  "permissions": [
+    "activeTab",
+    "tabs",
+    "storage",
+    "clipboardWrite",
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
   "browser_specific_settings": {
     "gecko": {
       "id": "urlq@local"
