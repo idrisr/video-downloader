@@ -50,5 +50,4 @@ The extension calls the configured HTTP endpoint (default:
   "captured_at": "2026-01-28T12:34:56Z"
 }
 ```
-If you configure an auth token, it is sent in the `Authorization: Bearer <token>`
-header.
+The extension sends a JSON POST to the local endpoint.

@@ -6,7 +6,6 @@ const BADGE_CLEAR_DELAY_MS = 1500;
 type Settings = {
   mode: "clipboard" | "http";
   endpoint: string;
-  token: string;
 };
 
 type CapturePayload = {
@@ -20,14 +19,13 @@ const DEFAULT_MODE: Settings["mode"] = "http";
 
 function getSettings(): Promise<Settings> {
   return new Promise((resolve) => {
-    chrome.storage.local.get(["mode", "endpoint", "token"], (result) => {
+    chrome.storage.local.get(["mode", "endpoint"], (result) => {
       resolve({
         mode: result.mode === "clipboard" ? "clipboard" : DEFAULT_MODE,
         endpoint:
           typeof result.endpoint === "string" && result.endpoint.length > 0
             ? result.endpoint
             : DEFAULT_ENDPOINT,
-        token: typeof result.token === "string" ? result.token : "",
       });
     });
   });
@@ -59,19 +57,13 @@ function getActiveTab(): Promise<chrome.tabs.Tab> {
   });
 }
 
-async function sendToHttp(endpoint: string, payload: CapturePayload, token: string): Promise<void> {
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    Accept: "application/json",
-  };
-  const trimmed = token.trim();
-  if (trimmed.length > 0) {
-    headers.Authorization = `Bearer ${trimmed}`;
-  }
-
+async function sendToHttp(endpoint: string, payload: CapturePayload): Promise<void> {
   const response = await fetch(endpoint, {
     method: "POST",
-    headers,
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
     body: JSON.stringify(payload),
   });
 
@@ -146,7 +138,7 @@ async function captureCurrentTab(): Promise<void> {
       source: "browser-extension",
       captured_at: new Date().toISOString(),
     };
-    await sendToHttp(settings.endpoint, payload, settings.token);
+    await sendToHttp(settings.endpoint, payload);
     setBadge("OK", "#2e7d32");
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";

@@ -1,9 +1,0 @@
-[Unit]
-Description=URL Queue Worker Service
-
-[Service]
-Type=oneshot
-ExecStart=%h/.nix-profile/bin/urlq-worker
-
-[Install]
-WantedBy=default.target

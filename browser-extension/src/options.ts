@@ -3,14 +3,12 @@ export {};
 type Settings = {
   mode: "clipboard" | "http";
   endpoint: string;
-  token: string;
 };
 
 const DEFAULT_ENDPOINT = "http://127.0.0.1:17845/ingest";
 const DEFAULT_MODE: Settings["mode"] = "http";
 
 const endpointInput = document.getElementById("endpoint") as HTMLInputElement | null;
-const tokenInput = document.getElementById("token") as HTMLInputElement | null;
 const saveButton = document.getElementById("save") as HTMLButtonElement | null;
 const statusEl = document.getElementById("status") as HTMLDivElement | null;
 const modeHintEl = document.getElementById("mode-hint") as HTMLDivElement | null;
@@ -33,7 +31,7 @@ function setStatus(message: string): void {
 
 function loadSettings(): Promise<Settings> {
   return new Promise((resolve) => {
-    chrome.storage.local.get(["mode", "endpoint", "token"], (result) => {
+    chrome.storage.local.get(["mode", "endpoint"], (result) => {
       const modeValue = result.mode === "clipboard" ? "clipboard" : DEFAULT_MODE;
       resolve({
         mode: modeValue,
@@ -41,7 +39,6 @@ function loadSettings(): Promise<Settings> {
           typeof result.endpoint === "string" && result.endpoint.length > 0
             ? result.endpoint
             : DEFAULT_ENDPOINT,
-        token: typeof result.token === "string" ? result.token : "",
       });
     });
   });
@@ -60,7 +57,6 @@ async function init(): Promise<void> {
   }
   updateModeUi(settings.mode);
   if (endpointInput) endpointInput.value = settings.endpoint;
-  if (tokenInput) tokenInput.value = settings.token;
 }
 
 function updateModeUi(mode: Settings["mode"]): void {
@@ -69,7 +65,6 @@ function updateModeUi(mode: Settings["mode"]): void {
     httpSettingsEl.style.opacity = isHttp ? "1" : "0.6";
   }
   if (endpointInput) endpointInput.disabled = !isHttp;
-  if (tokenInput) tokenInput.disabled = !isHttp;
   if (modeHintEl) {
     modeHintEl.textContent = isHttp
       ? "Local API mode sends the URL to your local HTTP service."
@@ -81,8 +76,7 @@ saveButton?.addEventListener("click", async () => {
   const selectedMode =
     modeInputs.find((input) => input.checked)?.value === "clipboard" ? "clipboard" : DEFAULT_MODE;
   const endpoint = endpointInput?.value.trim() || DEFAULT_ENDPOINT;
-  const token = tokenInput?.value.trim() || "";
-  await saveSettings({ mode: selectedMode, endpoint, token });
+  await saveSettings({ mode: selectedMode, endpoint });
   updateModeUi(selectedMode);
   setStatus("Saved.");
 });
