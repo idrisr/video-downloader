@@ -29,7 +29,7 @@
           };
           home-manager.users.alice = {
             imports = [ self.lib.urlq.homeManagerModule ];
-            home.stateVersion = "25.11";
+            home.stateVersion = "25.05";
             services.urlq = {
               enable = true;
               serverPackage =
@@ -96,7 +96,7 @@
 
       packages.${system} =
         let
-          urlq-server-hs = pkgs.haskellPackages.callCabal2nix "urlq-server" ./service { };
+          urlq-server-hs = pkgs.haskellPackages.callPackage ./service/default.nix { };
           ytDlpPath = pkgs.lib.makeBinPath [ pkgs.yt-dlp ];
         in
         rec {

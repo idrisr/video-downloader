@@ -10,9 +10,6 @@ type Settings = {
 
 type CapturePayload = {
   url: string;
-  title: string;
-  source: string;
-  captured_at: string;
 };
 
 const DEFAULT_MODE: Settings["mode"] = "http";
@@ -134,9 +131,6 @@ async function captureCurrentTab(): Promise<void> {
 
     const payload: CapturePayload = {
       url: tab.url,
-      title: tab.title ?? "",
-      source: "browser-extension",
-      captured_at: new Date().toISOString(),
     };
     await sendToHttp(settings.endpoint, payload);
     setBadge("OK", "#2e7d32");

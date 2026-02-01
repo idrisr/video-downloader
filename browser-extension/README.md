@@ -44,10 +44,7 @@ The extension calls the configured HTTP endpoint (default:
 `http://127.0.0.1:17845/ingest`) with a JSON payload:
 ```json
 {
-  "url": "https://example.com/watch?v=123",
-  "title": "Example Title",
-  "source": "browser-extension",
-  "captured_at": "2026-01-28T12:34:56Z"
+  "url": "https://example.com/watch?v=123"
 }
 ```
 The extension sends a JSON POST to the local endpoint.
