@@ -96,16 +96,14 @@
 
       packages.${system} =
         let
-          python = pkgs.python3.withPackages (ps: [ ps.flask ]);
+          urlq-server-hs = pkgs.haskellPackages.callCabal2nix "urlq-server" ./service { };
+          ytDlpPath = pkgs.lib.makeBinPath [ pkgs.yt-dlp ];
         in
         rec {
-          urlq-server = pkgs.writeShellApplication {
-            name = "urlq-server";
-            runtimeInputs = [ python pkgs.yt-dlp ];
-            text = ''
-              exec ${python}/bin/python3 ${./service/urlq_server.py} "$@"
-            '';
-          };
+          urlq-server = pkgs.writeShellScriptBin "urlq-server" ''
+            export PATH="$PATH:${ytDlpPath}"
+            exec ${urlq-server-hs}/bin/urlq-server "$@"
+          '';
 
           browser-extension = pkgs.buildNpmPackage {
             pname = "url-queue-capture-extension";

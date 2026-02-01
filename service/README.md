@@ -2,7 +2,7 @@
 
 ## Overview
 This provides:
-- `urlq_server.py`: Local HTTP ingest service that immediately runs yt-dlp.
+- `urlq-server` (Haskell/Servant): Local HTTP ingest service that immediately runs yt-dlp.
 
 ## HTTP settings
 - HTTP: `http://127.0.0.1:17845/ingest`
@@ -17,7 +17,7 @@ nix run /home/hippoid/fun/video-downloader#urlq-server
 ## Test local API mode
 1. Start the server.
 2. In the extension options, switch Capture mode to "Local API".
-3. Click the toolbar icon; a row should appear in the SQLite DB.
+3. Click the toolbar icon; the server should spawn `yt-dlp` immediately.
 
 ## Home Manager module
 Import the module and enable the services in your Home Manager configuration:

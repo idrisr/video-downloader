@@ -1,0 +1,23 @@
+cabal-version: 2.4
+name: urlq-server
+version: 0.1.0.0
+build-type: Simple
+
+executable urlq-server
+  main-is: Main.hs
+  hs-source-dirs: app
+  default-language: Haskell2010
+  ghc-options: -Wall
+  build-depends:
+    base >=4.18 && <5,
+    aeson,
+    bytestring,
+    http-types,
+    network-uri,
+    process,
+    servant,
+    servant-server,
+    text,
+    wai,
+    wai-extra,
+    warp
