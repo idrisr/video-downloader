@@ -127,6 +127,7 @@
               cp manifest.json $out/manifest.json
               cp background.html $out/background.html
               cp options.html $out/options.html
+              cp --recursive icons $out/icons
               cp README.md $out/README.md
               runHook postInstall
             '';
