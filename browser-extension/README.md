@@ -1,9 +1,9 @@
 # URL Queue Capture (Browser Extension)
 
 ## What it does
-Captures all open tab URLs, filters YouTube links, and sends the batch to a
-local HTTP endpoint. In clipboard mode, it copies the YouTube URLs (one per
-line) to your clipboard.
+Captures all open tab URLs and sends the batch to a local HTTP endpoint. The
+server filters YouTube video links (watch/shorts). In clipboard mode, it copies
+the open tab URLs (one per line) to your clipboard.
 
 ## Prerequisites
 - Nix (flake-enabled)
@@ -33,8 +33,8 @@ The badge shows the number of YouTube URLs captured on success or `ERR` on failu
 
 ## Clipboard Mode
 Open the extension options and set Capture mode to "Clipboard". When you click
-the button or use the shortcut, the YouTube URLs from open tabs are copied to
-your clipboard (one per line).
+the button or use the shortcut, the open tab URLs are copied to your clipboard
+(one per line).
 
 Notes:
 - Some pages (like `chrome://` or extension pages) cannot be scripted, so

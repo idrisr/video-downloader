@@ -106,35 +106,15 @@ function copyToClipboard(url: string): Promise<void> {
   });
 }
 
-function isAllowedHost(hostname: string): boolean {
-  const host = hostname.toLowerCase();
-  return host === "youtube.com" || host === "youtu.be" || host.endsWith(".youtube.com");
-}
-
-function extractYoutubeUrl(rawUrl: string): string | null {
-  const trimmed = rawUrl.trim();
-  if (trimmed.length === 0) return null;
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
-    return null;
-  }
-  if (!isAllowedHost(parsed.hostname)) return null;
-  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
-  return parsed.toString();
-}
-
-function collectYoutubeUrls(tabs: chrome.tabs.Tab[]): string[] {
-  const urls = new Set<string>();
+function collectTabUrls(tabs: chrome.tabs.Tab[]): string[] {
+  const urls: string[] = [];
   for (const tab of tabs) {
     if (!tab.url) continue;
-    const youtubeUrl = extractYoutubeUrl(tab.url);
-    if (youtubeUrl) {
-      urls.add(youtubeUrl);
-    }
+    const trimmed = tab.url.trim();
+    if (trimmed.length === 0) continue;
+    urls.push(trimmed);
   }
-  return Array.from(urls);
+  return urls;
 }
 
 async function captureCurrentTab(): Promise<void> {
@@ -144,21 +124,21 @@ async function captureCurrentTab(): Promise<void> {
       throw new Error("No open tabs found.");
     }
     const settings = await getSettings();
-    const youtubeUrls = collectYoutubeUrls(tabs);
-    if (youtubeUrls.length === 0) {
-      throw new Error("No YouTube URLs found in open tabs.");
+    const urls = collectTabUrls(tabs);
+    if (urls.length === 0) {
+      throw new Error("No URLs found in open tabs.");
     }
     if (settings.mode === "clipboard") {
-      await copyToClipboard(youtubeUrls.join("\n"));
-      setBadgeSuccess(youtubeUrls.length);
+      await copyToClipboard(urls.join("\n"));
+      setBadgeSuccess(urls.length);
       return;
     }
 
     const payload: CapturePayload = {
-      urls: youtubeUrls,
+      urls,
     };
     await sendToHttp(settings.endpoint, payload);
-    setBadgeSuccess(youtubeUrls.length);
+    setBadgeSuccess(urls.length);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     setBadge("ERR", "#b71c1c");

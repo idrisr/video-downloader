@@ -95,6 +95,30 @@
             "http://127.0.0.1:17845/ingest)\" -eq 200",
             timeout=30
           )
+          # Accept a YouTube Shorts URL.
+          machine.wait_until_succeeds(
+            "test \"$(curl --silent --output /dev/null --write-out '%{http_code}' --request POST " +
+            "--header 'Content-Type: application/json' " +
+            "--data '{\"urls\":[\"https://www.youtube.com/shorts/test3\"]}' " +
+            "http://127.0.0.1:17845/ingest)\" -eq 200",
+            timeout=30
+          )
+          # Accept mixed batch (valid + invalid).
+          machine.wait_until_succeeds(
+            "test \"$(curl --silent --output /dev/null --write-out '%{http_code}' --request POST " +
+            "--header 'Content-Type: application/json' " +
+            "--data '{\"urls\":[\"https://example.com/\",\"https://www.youtube.com/watch?v=test\"]}' " +
+            "http://127.0.0.1:17845/ingest)\" -eq 200",
+            timeout=30
+          )
+          # Reject non-watch YouTube pages.
+          machine.wait_until_succeeds(
+            "test \"$(curl --silent --output /dev/null --write-out '%{http_code}' --request POST " +
+            "--header 'Content-Type: application/json' " +
+            "--data '{\"urls\":[\"https://www.youtube.com/feed/subscriptions\"]}' " +
+            "http://127.0.0.1:17845/ingest)\" -eq 400",
+            timeout=30
+          )
         '';
       };
     in

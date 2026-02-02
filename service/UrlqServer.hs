@@ -18,7 +18,6 @@ where
 import Control.Exception (IOException, try)
 import Control.Monad.IO.Class (liftIO)
 import Data.Aeson (FromJSON (..), ToJSON, encode, object, (.=), (.:?), withObject)
-import Data.List (nub)
 import Data.String (fromString)
 import qualified Data.Text as T
 import GHC.Generics (Generic)
@@ -87,36 +86,40 @@ ingestHandler :: ([T.Text] -> IO Bool) -> IngestPayload -> Handler StatusRespons
 ingestHandler spawn payload = do
     let rawUrls = map T.strip (urls payload)
         nonEmptyUrls = filter (not . T.null) rawUrls
-        uniqueUrls = nub nonEmptyUrls
-        invalidUrls = filter (not . validUrl) uniqueUrls
+        validUrls = filter validUrl nonEmptyUrls
+        invalidCount = length nonEmptyUrls - length validUrls
     if null nonEmptyUrls
         then do
             liftIO $ putStrLn "POST /ingest 400 missing_url"
             throwJson err400 "missing_url"
         else
-            if not (null invalidUrls)
+            if null validUrls
                 then do
                     liftIO $
                         putStrLn
                             ( "POST /ingest 400 invalid_url count="
-                                <> show (length invalidUrls)
+                                <> show (length nonEmptyUrls)
                             )
                     throwJson err400 "invalid_url"
                 else do
-                    ok <- liftIO (spawn uniqueUrls)
+                    ok <- liftIO (spawn validUrls)
                     if ok
                         then do
                             liftIO $
                                 putStrLn
                                     ( "POST /ingest 200 count="
-                                        <> show (length uniqueUrls)
+                                        <> show (length validUrls)
+                                        <> " invalid="
+                                        <> show invalidCount
                                     )
                             pure (StatusResponse "ok")
                         else do
                             liftIO $
                                 putStrLn
                                     ( "POST /ingest 500 count="
-                                        <> show (length uniqueUrls)
+                                        <> show (length validUrls)
+                                        <> " invalid="
+                                        <> show invalidCount
                                     )
                             throwJson err500 "yt_dlp_failed"
 
@@ -156,7 +159,11 @@ validUrl rawUrl =
         Just uri ->
             let scheme = uriScheme uri
                 host = T.toLower . T.pack $ uriRegNameFrom uri
-             in (scheme == "http:" || scheme == "https:") && isAllowedHost host
+                path = T.pack (uriPath uri)
+                query = uriQuery uri
+             in (scheme == "http:" || scheme == "https:")
+                    && isAllowedHost host
+                    && isAllowedPath host path query
 
 uriRegNameFrom :: URI -> String
 uriRegNameFrom uri =
@@ -169,6 +176,30 @@ isAllowedHost host =
     host == "youtube.com"
         || T.isSuffixOf ".youtube.com" host
         || host == "youtu.be"
+
+isAllowedPath :: T.Text -> T.Text -> String -> Bool
+isAllowedPath host path query
+    | host == "youtu.be" = T.length path > 1
+    | host == "youtube.com" || T.isSuffixOf ".youtube.com" host =
+        (path == "/watch" && hasQueryParam query "v") || isShortsPath path
+    | otherwise = False
+
+isShortsPath :: T.Text -> Bool
+isShortsPath path =
+    case T.stripPrefix "/shorts/" path of
+        Nothing -> False
+        Just rest -> not (T.null rest)
+
+hasQueryParam :: String -> T.Text -> Bool
+hasQueryParam query key =
+    let raw = T.dropWhile (== '?') (T.pack query)
+        parts = filter (not . T.null) (T.splitOn "&" raw)
+        hasKey part =
+            case T.splitOn "=" part of
+                (k : v : _) -> k == key && not (T.null v)
+                [k] -> k == key && False
+                _ -> False
+     in any hasKey parts
 
 throwJson :: ServerError -> T.Text -> Handler a
 throwJson base msg =

@@ -51,18 +51,33 @@ tests =
                 ioProperty $ do
                     status <- postStatus (app (const (pure True))) (mkBody urlValue)
                     pure (status == status400)
-        , testProperty "rejects invalid host in batch" $
+        , testProperty "accepts mixed host batch" $
             forAll (urlBatchWithInvalidGen invalidHostUrlGen) $ \urlValues ->
                 ioProperty $ do
                     status <- postStatus (app (const (pure True))) (mkBodyBatch urlValues)
-                    pure (status == status400)
+                    pure (status == status200)
         , testProperty "rejects invalid scheme" $
             forAll invalidSchemeUrlGen $ \urlValue ->
                 ioProperty $ do
                     status <- postStatus (app (const (pure True))) (mkBody urlValue)
                     pure (status == status400)
-        , testProperty "rejects invalid scheme in batch" $
+        , testProperty "accepts mixed scheme batch" $
             forAll (urlBatchWithInvalidGen invalidSchemeUrlGen) $ \urlValues ->
+                ioProperty $ do
+                    status <- postStatus (app (const (pure True))) (mkBodyBatch urlValues)
+                    pure (status == status200)
+        , testProperty "rejects invalid youtube paths" $
+            forAll invalidPathUrlGen $ \urlValue ->
+                ioProperty $ do
+                    status <- postStatus (app (const (pure True))) (mkBody urlValue)
+                    pure (status == status400)
+        , testProperty "rejects invalid host batch" $
+            forAll (listOf1 invalidHostUrlGen) $ \urlValues ->
+                ioProperty $ do
+                    status <- postStatus (app (const (pure True))) (mkBodyBatch urlValues)
+                    pure (status == status400)
+        , testProperty "rejects invalid scheme batch" $
+            forAll (listOf1 invalidSchemeUrlGen) $ \urlValues ->
                 ioProperty $ do
                     status <- postStatus (app (const (pure True))) (mkBodyBatch urlValues)
                     pure (status == status400)
@@ -106,42 +121,76 @@ urlBatchWithInvalidGen invalidGen = do
     pure (invalid : valid)
 
 validUrlGen :: Gen String
-validUrlGen = do
-    scheme <- elements ["http", "https"]
-    host <- allowedHostGen
-    path <- optionalPathGen
-    pure (scheme <> "://" <> host <> path)
+validUrlGen =
+    elements [0, 1, 2 :: Int] >>= \choice ->
+        case choice of
+            0 -> youtubeWatchUrlGen
+            1 -> youtuShortUrlGen
+            _ -> youtubeShortsUrlGen
 
 invalidHostUrlGen :: Gen String
 invalidHostUrlGen = do
     scheme <- elements ["http", "https"]
     host <- invalidHostGen
-    path <- optionalPathGen
-    pure (scheme <> "://" <> host <> path)
+    videoId <- videoIdGen
+    pure (scheme <> "://" <> host <> "/watch?v=" <> videoId)
 
 invalidSchemeUrlGen :: Gen String
 invalidSchemeUrlGen = do
     scheme <- elements ["ftp", "file", "gopher", "ws", "wss"]
-    host <- allowedHostGen
-    path <- optionalPathGen
-    pure (scheme <> "://" <> host <> path)
+    host <- youtubeHostGen
+    videoId <- videoIdGen
+    pure (scheme <> "://" <> host <> "/watch?v=" <> videoId)
 
-allowedHostGen :: Gen String
-allowedHostGen =
-    elements
-        [ "youtube.com"
-        , "youtu.be"
-        ]
-        >>= \host ->
-            case host of
-                "youtube.com" -> do
-                    useSubdomain <- elements [True, False]
-                    if useSubdomain
-                        then do
-                            label <- hostLabelGen
-                            pure (label <> ".youtube.com")
-                        else pure "youtube.com"
-                _ -> pure host
+invalidPathUrlGen :: Gen String
+invalidPathUrlGen =
+    elements [True, False] >>= \useYoutube ->
+        if useYoutube
+            then do
+                scheme <- elements ["http", "https"]
+                host <- youtubeHostGen
+                path <- elements ["/feed/subscriptions", "/results", "/watch", "/shorts/"]
+                let query =
+                        case path of
+                            "/watch" -> elements ["", "?v=", "?list=PL123"] >>= pure
+                            _ -> pure ""
+                q <- query
+                pure (scheme <> "://" <> host <> path <> q)
+            else do
+                scheme <- elements ["http", "https"]
+                pure (scheme <> "://youtu.be/")
+
+youtubeHostGen :: Gen String
+youtubeHostGen = do
+    useSubdomain <- elements [True, False]
+    if useSubdomain
+        then do
+            label <- hostLabelGen
+            pure (label <> ".youtube.com")
+        else pure "youtube.com"
+
+youtubeWatchUrlGen :: Gen String
+youtubeWatchUrlGen = do
+    scheme <- elements ["http", "https"]
+    host <- youtubeHostGen
+    videoId <- videoIdGen
+    extra <- elements ["", "&t=30", "&list=PL123"]
+    pure (scheme <> "://" <> host <> "/watch?v=" <> videoId <> extra)
+
+youtubeShortsUrlGen :: Gen String
+youtubeShortsUrlGen = do
+    scheme <- elements ["http", "https"]
+    host <- youtubeHostGen
+    videoId <- videoIdGen
+    extra <- elements ["", "?feature=share"]
+    pure (scheme <> "://" <> host <> "/shorts/" <> videoId <> extra)
+
+youtuShortUrlGen :: Gen String
+youtuShortUrlGen = do
+    scheme <- elements ["http", "https"]
+    videoId <- videoIdGen
+    extra <- elements ["", "?t=30"]
+    pure (scheme <> "://youtu.be/" <> videoId <> extra)
 
 invalidHostGen :: Gen String
 invalidHostGen = do
@@ -159,20 +208,10 @@ hostLabelGen = do
     rest <- listOf (elements (['a' .. 'z'] ++ ['0' .. '9'] ++ ['-']))
     pure (first : take restLen rest)
 
-optionalPathGen :: Gen String
-optionalPathGen = do
-    usePath <- elements [True, False]
-    if usePath
-        then do
-            segs <- chooseInt (1, 3)
-            parts <- mapM (const pathSegmentGen) [1 .. segs]
-            pure ("/" <> concatMap (<> "/") parts)
-        else pure ""
-
-pathSegmentGen :: Gen String
-pathSegmentGen = do
-    len <- chooseInt (1, 10)
-    chars <- listOf1 (elements (['a' .. 'z'] ++ ['0' .. '9'] ++ ['-'] ++ ['_']))
+videoIdGen :: Gen String
+videoIdGen = do
+    len <- chooseInt (6, 12)
+    chars <- listOf1 (elements (['a' .. 'z'] ++ ['A' .. 'Z'] ++ ['0' .. '9'] ++ ['-'] ++ ['_']))
     pure (take len chars)
 
 endsWith :: String -> String -> Bool
