@@ -1,11 +1,11 @@
 # Architecture Spec: Browser-to-yt-dlp (Minimal)
 
 ## 1) Problem Statement
-Avoid manual copy/paste of URLs by sending the current tab directly to a local
-service that runs yt-dlp immediately.
+Avoid manual copy/paste of URLs by sending YouTube URLs from open tabs directly
+to a local service that runs yt-dlp in a single batch.
 
 ## 2) Goals
-- One click to send the active URL.
+- One click to send all open tab YouTube URLs.
 - Minimal moving parts: a single local HTTP service.
 - Local-only, no external dependencies beyond yt-dlp.
 
@@ -16,8 +16,9 @@ service that runs yt-dlp immediately.
 
 ## 4) User Experience (Happy Path)
 1. User clicks the browser toolbar button.
-2. Extension POSTs the URL to `http://127.0.0.1:17845/ingest`.
-3. Server runs `yt-dlp --cookies-from-browser firefox <url>` immediately.
+2. Extension collects open tab URLs, filters YouTube links, and POSTs them to
+   `http://127.0.0.1:17845/ingest`.
+3. Server runs `yt-dlp --cookies-from-browser firefox <url1> <url2> ...` immediately.
 4. User sees output in the service logs.
 
 ## 5) System Overview
@@ -28,6 +29,10 @@ Two components:
 ## 6) HTTP API
 - Endpoint: `POST /ingest`
 - Request:
+  ```json
+  { "urls": ["https://www.youtube.com/watch?v=abc123"] }
+  ```
+- Legacy request (still accepted):
   ```json
   { "url": "https://www.youtube.com/watch?v=abc123" }
   ```

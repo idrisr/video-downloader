@@ -13,6 +13,7 @@
     let
       system = "x86_64-linux";
       pkgs = import nixpkgs { inherit system; };
+      urlqServerHs = pkgs.haskellPackages.callPackage ./service/default.nix { };
       urlqTest = pkgs.testers.nixosTest {
         name = "urlq";
         nodes.machine = { pkgs, ... }: {
@@ -86,6 +87,14 @@
             "http://127.0.0.1:17845/ingest)\" -eq 200",
             timeout=30
           )
+          # Accept a batch of YouTube URLs.
+          machine.wait_until_succeeds(
+            "test \"$(curl --silent --output /dev/null --write-out '%{http_code}' --request POST " +
+            "--header 'Content-Type: application/json' " +
+            "--data '{\"urls\":[\"https://www.youtube.com/watch?v=test\",\"https://youtu.be/test2\"]}' " +
+            "http://127.0.0.1:17845/ingest)\" -eq 200",
+            timeout=30
+          )
         '';
       };
     in
@@ -96,13 +105,12 @@
 
       packages.${system} =
         let
-          urlq-server-hs = pkgs.haskellPackages.callPackage ./service/default.nix { };
           ytDlpPath = pkgs.lib.makeBinPath [ pkgs.yt-dlp ];
         in
         rec {
           urlq-server = pkgs.writeShellScriptBin "urlq-server" ''
             export PATH="$PATH:${ytDlpPath}"
-            exec ${urlq-server-hs}/bin/urlq-server "$@"
+            exec ${urlqServerHs}/bin/urlq-server "$@"
           '';
 
           browser-extension = pkgs.buildNpmPackage {
@@ -145,6 +153,11 @@
           meta = { description = "Run the URL queue ingest server."; };
         };
       };
-      checks.${system}.urlq = urlqTest;
+      checks.${system} = {
+        urlq = urlqTest;
+        urlq-server = self.packages.${system}.urlq-server;
+        browser-extension = self.packages.${system}.browser-extension;
+        urlq-server-tests = urlqServerHs.overrideAttrs (_: { doCheck = true; });
+      };
     };
 }

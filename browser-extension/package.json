@@ -2,7 +2,7 @@
   "name": "url-queue-capture",
   "version": "0.1.0",
   "private": true,
-  "description": "Browser extension to send URLs to a local queue via localhost HTTP.",
+  "description": "Browser extension to send YouTube URLs from open tabs to a local queue via localhost HTTP.",
   "scripts": {
     "build": "tsc --project tsconfig.json",
     "watch": "tsc --project tsconfig.json --watch"

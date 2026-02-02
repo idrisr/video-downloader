@@ -7,6 +7,7 @@ import Network.Wai (Application, defaultRequest, pathInfo, rawPathInfo, rawQuery
 import Network.Wai.Test (SRequest (..), runSession, simpleStatus, srequest)
 import qualified Data.ByteString.Lazy as LBS
 import qualified Data.ByteString.Lazy.Char8 as LBS8
+import Data.List (intercalate)
 import Test.QuickCheck (Gen, elements, forAll, ioProperty, listOf, listOf1, chooseInt)
 import Test.Tasty (TestTree, defaultMain, testGroup)
 import Test.Tasty.HUnit (assertEqual, testCase)
@@ -21,31 +22,49 @@ tests =
     testGroup
         "urlq-server"
         [ testCase "rejects non-youtube" $ do
-            status <- postStatus (app (const (pure True))) "{\"url\":\"https://example.com/\"}"
+            status <- postStatus (app (const (pure True))) "{\"urls\":[\"https://example.com/\"]}"
             assertEqual "status" status400 status
         , testCase "accepts youtube" $ do
+            status <- postStatus (app (const (pure True))) "{\"urls\":[\"https://www.youtube.com/watch?v=test\"]}"
+            assertEqual "status" status200 status
+        , testCase "accepts legacy url" $ do
             status <- postStatus (app (const (pure True))) "{\"url\":\"https://www.youtube.com/watch?v=test\"}"
             assertEqual "status" status200 status
         , testCase "returns 500 when yt-dlp fails" $ do
-            status <- postStatus (app (const (pure False))) "{\"url\":\"https://www.youtube.com/watch?v=test\"}"
+            status <- postStatus (app (const (pure False))) "{\"urls\":[\"https://www.youtube.com/watch?v=test\"]}"
             assertEqual "status" status500 status
         , testCase "rejects empty url" $ do
-            status <- postStatus (app (const (pure True))) "{\"url\":\"\"}"
+            status <- postStatus (app (const (pure True))) "{\"urls\":[\"\"]}"
             assertEqual "status" status400 status
         , testProperty "accepts valid urls" $
             forAll validUrlGen $ \urlValue ->
                 ioProperty $ do
                     status <- postStatus (app (const (pure True))) (mkBody urlValue)
                     pure (status == status200)
+        , testProperty "accepts valid url batches" $
+            forAll (urlBatchGen validUrlGen) $ \urlValues ->
+                ioProperty $ do
+                    status <- postStatus (app (const (pure True))) (mkBodyBatch urlValues)
+                    pure (status == status200)
         , testProperty "rejects invalid host" $
             forAll invalidHostUrlGen $ \urlValue ->
                 ioProperty $ do
                     status <- postStatus (app (const (pure True))) (mkBody urlValue)
                     pure (status == status400)
+        , testProperty "rejects invalid host in batch" $
+            forAll (urlBatchWithInvalidGen invalidHostUrlGen) $ \urlValues ->
+                ioProperty $ do
+                    status <- postStatus (app (const (pure True))) (mkBodyBatch urlValues)
+                    pure (status == status400)
         , testProperty "rejects invalid scheme" $
             forAll invalidSchemeUrlGen $ \urlValue ->
                 ioProperty $ do
                     status <- postStatus (app (const (pure True))) (mkBody urlValue)
+                    pure (status == status400)
+        , testProperty "rejects invalid scheme in batch" $
+            forAll (urlBatchWithInvalidGen invalidSchemeUrlGen) $ \urlValues ->
+                ioProperty $ do
+                    status <- postStatus (app (const (pure True))) (mkBodyBatch urlValues)
                     pure (status == status400)
         ]
 
@@ -67,7 +86,24 @@ postRequest body =
      in SRequest req body
 
 mkBody :: String -> LBS.ByteString
-mkBody urlValue = LBS8.pack ("{\"url\":\"" <> urlValue <> "\"}")
+mkBody urlValue = LBS8.pack ("{\"urls\":[\"" <> urlValue <> "\"]}")
+
+mkBodyBatch :: [String] -> LBS.ByteString
+mkBodyBatch urlValues =
+    LBS8.pack ("{\"urls\":[" <> intercalate "," (map quoteValue urlValues) <> "]}")
+
+quoteValue :: String -> String
+quoteValue value = "\"" <> value <> "\""
+
+urlBatchGen :: Gen String -> Gen [String]
+urlBatchGen gen =
+    listOf1 gen
+
+urlBatchWithInvalidGen :: Gen String -> Gen [String]
+urlBatchWithInvalidGen invalidGen = do
+    valid <- listOf1 validUrlGen
+    invalid <- invalidGen
+    pure (invalid : valid)
 
 validUrlGen :: Gen String
 validUrlGen = do

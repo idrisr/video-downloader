@@ -4,3 +4,10 @@ processing.
 
 arhictect a solution.  consider elements such as browser plugins, systemd
 services, endspoings, etc.
+
+## Nix build
+- `nix build .#browser-extension`
+- `nix build .#urlq-server`
+
+## Nix tests
+- `nix flake check`

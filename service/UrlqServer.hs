@@ -16,10 +16,9 @@ module UrlqServer
 where
 
 import Control.Exception (IOException, try)
-import Control.Monad (guard)
 import Control.Monad.IO.Class (liftIO)
-import Control.Monad.Trans.Maybe (MaybeT (..), runMaybeT)
-import Data.Aeson (FromJSON, ToJSON, encode, object, (.=))
+import Data.Aeson (FromJSON (..), ToJSON, encode, object, (.=), (.:?), withObject)
+import Data.List (nub)
 import Data.String (fromString)
 import qualified Data.Text as T
 import GHC.Generics (Generic)
@@ -32,8 +31,17 @@ import Servant
 import System.IO (Handle)
 import System.Process (ProcessHandle, createProcess, getPid, proc)
 
-data IngestPayload = IngestPayload {url :: T.Text}
-    deriving (Generic, Show, FromJSON)
+newtype IngestPayload = IngestPayload {urls :: [T.Text]}
+    deriving (Generic, Show)
+
+instance FromJSON IngestPayload where
+    parseJSON = withObject "IngestPayload" $ \obj -> do
+        mUrls <- obj .:? "urls"
+        mUrl <- obj .:? "url"
+        case (mUrls, mUrl) of
+            (Just payloadUrls, _) -> pure (IngestPayload payloadUrls)
+            (Nothing, Just payloadUrl) -> pure (IngestPayload [payloadUrl])
+            _ -> fail "missing url(s)"
 
 newtype StatusResponse = StatusResponse
     {status :: T.Text}
@@ -66,47 +74,58 @@ runServer = do
     putStrLn ("listening on http://" <> defaultHostString <> ":" <> show defaultPort <> "/ingest")
     runSettings settings (logStdout (app spawnYtdlp))
 
-app :: (T.Text -> IO Bool) -> Application
+app :: ([T.Text] -> IO Bool) -> Application
 app spawn = noStore (serve api (server spawn))
 
-server :: (T.Text -> IO Bool) -> Server API
+server :: ([T.Text] -> IO Bool) -> Server API
 server spawn = ingestHandler spawn :<|> optionsHandler
 
 optionsHandler :: Handler NoContent
 optionsHandler = liftIO (putStrLn "OPTIONS /ingest 204") >> pure NoContent
 
-ingestHandler :: (T.Text -> IO Bool) -> IngestPayload -> Handler StatusResponse
+ingestHandler :: ([T.Text] -> IO Bool) -> IngestPayload -> Handler StatusResponse
 ingestHandler spawn payload = do
-    let rawUrl = T.strip (url payload)
-    validated <- runMaybeT $ do
-        nonEmpty <- MaybeT (pure (nonEmptyText rawUrl))
-        guard (validUrl nonEmpty)
-        pure nonEmpty
-    case validated of
-        Nothing ->
-            if T.null rawUrl
+    let rawUrls = map T.strip (urls payload)
+        nonEmptyUrls = filter (not . T.null) rawUrls
+        uniqueUrls = nub nonEmptyUrls
+        invalidUrls = filter (not . validUrl) uniqueUrls
+    if null nonEmptyUrls
+        then do
+            liftIO $ putStrLn "POST /ingest 400 missing_url"
+            throwJson err400 "missing_url"
+        else
+            if not (null invalidUrls)
                 then do
-                    liftIO $ putStrLn "POST /ingest 400 missing_url"
-                    throwJson err400 "missing_url"
-                else do
-                    liftIO $ putStrLn ("POST /ingest 400 invalid_url url=" <> T.unpack rawUrl)
+                    liftIO $
+                        putStrLn
+                            ( "POST /ingest 400 invalid_url count="
+                                <> show (length invalidUrls)
+                            )
                     throwJson err400 "invalid_url"
-        Just okUrl -> do
-            ok <- liftIO (spawn okUrl)
-            if ok
-                then do
-                    liftIO $ putStrLn ("POST /ingest 200 url=" <> T.unpack okUrl)
-                    pure (StatusResponse "ok")
                 else do
-                    liftIO $ putStrLn ("POST /ingest 500 url=" <> T.unpack okUrl)
-                    throwJson err500 "yt_dlp_failed"
+                    ok <- liftIO (spawn uniqueUrls)
+                    if ok
+                        then do
+                            liftIO $
+                                putStrLn
+                                    ( "POST /ingest 200 count="
+                                        <> show (length uniqueUrls)
+                                    )
+                            pure (StatusResponse "ok")
+                        else do
+                            liftIO $
+                                putStrLn
+                                    ( "POST /ingest 500 count="
+                                        <> show (length uniqueUrls)
+                                    )
+                            throwJson err500 "yt_dlp_failed"
 
-spawnYtdlp :: T.Text -> IO Bool
-spawnYtdlp rawUrl = do
-    let args = ytdlpCommand <> [T.unpack rawUrl]
+spawnYtdlp :: [T.Text] -> IO Bool
+spawnYtdlp rawUrls = do
+    let args = ytdlpCommand <> map T.unpack rawUrls
     case args of
         [] -> do
-            putStrLn ("yt-dlp failed (missing command) url=" <> T.unpack rawUrl)
+            putStrLn "yt-dlp failed (missing command)"
             pure False
         (cmd : rest) -> do
             result <-
@@ -115,14 +134,19 @@ spawnYtdlp rawUrl = do
                         (Either IOException (Maybe Handle, Maybe Handle, Maybe Handle, ProcessHandle))
             case result of
                 Left err -> do
-                    putStrLn ("yt-dlp failed (" <> show err <> ") url=" <> T.unpack rawUrl)
+                    putStrLn ("yt-dlp failed (" <> show err <> ")")
                     pure False
                 Right (_, _, _, processHandle) -> do
                     mpid <- getPid processHandle
                     case mpid of
-                        Nothing -> putStrLn ("yt-dlp started url=" <> T.unpack rawUrl)
+                        Nothing -> putStrLn ("yt-dlp started count=" <> show (length rawUrls))
                         Just pid ->
-                            putStrLn ("yt-dlp started pid=" <> show pid <> " url=" <> T.unpack rawUrl)
+                            putStrLn
+                                ( "yt-dlp started pid="
+                                    <> show pid
+                                    <> " count="
+                                    <> show (length rawUrls)
+                                )
                     pure True
 
 validUrl :: T.Text -> Bool
@@ -145,9 +169,6 @@ isAllowedHost host =
     host == "youtube.com"
         || T.isSuffixOf ".youtube.com" host
         || host == "youtu.be"
-
-nonEmptyText :: T.Text -> Maybe T.Text
-nonEmptyText value = if T.null value then Nothing else Just value
 
 throwJson :: ServerError -> T.Text -> Handler a
 throwJson base msg =

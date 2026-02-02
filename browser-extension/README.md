@@ -1,9 +1,9 @@
 # URL Queue Capture (Browser Extension)
 
 ## What it does
-Captures the current tab URL. In clipboard mode, it copies the URL to your
-clipboard. In local API mode (default), it sends a JSON payload to a localhost
-HTTP endpoint.
+Captures all open tab URLs, filters YouTube links, and sends the batch to a
+local HTTP endpoint. In clipboard mode, it copies the YouTube URLs (one per
+line) to your clipboard.
 
 ## Prerequisites
 - Nix (flake-enabled)
@@ -29,11 +29,12 @@ Note: This extension is Firefox-only and uses MV2 (background page).
 - Click the extension toolbar button, or
 - Use the keyboard shortcut (default: Alt+Shift+U)
 
-The badge shows `OK` on success or `ERR` on failure.
+The badge shows the number of YouTube URLs captured on success or `ERR` on failure.
 
 ## Clipboard Mode
 Open the extension options and set Capture mode to "Clipboard". When you click
-the button or use the shortcut, the active tab URL is copied to your clipboard.
+the button or use the shortcut, the YouTube URLs from open tabs are copied to
+your clipboard (one per line).
 
 Notes:
 - Some pages (like `chrome://` or extension pages) cannot be scripted, so
@@ -44,7 +45,7 @@ The extension calls the configured HTTP endpoint (default:
 `http://127.0.0.1:17845/ingest`) with a JSON payload:
 ```json
 {
-  "url": "https://example.com/watch?v=123"
+  "urls": ["https://www.youtube.com/watch?v=123"]
 }
 ```
 The extension sends a JSON POST to the local endpoint.

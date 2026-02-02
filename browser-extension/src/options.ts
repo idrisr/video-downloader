@@ -67,8 +67,8 @@ function updateModeUi(mode: Settings["mode"]): void {
   if (endpointInput) endpointInput.disabled = !isHttp;
   if (modeHintEl) {
     modeHintEl.textContent = isHttp
-      ? "Local API mode sends the URL to your local HTTP service."
-      : "Clipboard mode copies the URL to your clipboard.";
+      ? "Local API mode sends the URLs to your local HTTP service."
+      : "Clipboard mode copies the URLs to your clipboard.";
   }
 }
 

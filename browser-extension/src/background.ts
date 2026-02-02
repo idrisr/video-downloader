@@ -2,6 +2,7 @@ export {};
 
 const DEFAULT_ENDPOINT = "http://127.0.0.1:17845/ingest";
 const BADGE_CLEAR_DELAY_MS = 1500;
+const MAX_BADGE_COUNT = 99;
 
 type Settings = {
   mode: "clipboard" | "http";
@@ -9,7 +10,7 @@ type Settings = {
 };
 
 type CapturePayload = {
-  url: string;
+  urls: string[];
 };
 
 const DEFAULT_MODE: Settings["mode"] = "http";
@@ -41,16 +42,15 @@ function setBadge(text: string, color: string): void {
   }
 }
 
-function getActiveTab(): Promise<chrome.tabs.Tab> {
-  return new Promise((resolve, reject) => {
-    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-      const tab = tabs[0];
-      if (!tab) {
-        reject(new Error("No active tab found."));
-        return;
-      }
-      resolve(tab);
-    });
+function setBadgeSuccess(count: number): void {
+  const text =
+    count <= 0 ? "0" : count > MAX_BADGE_COUNT ? `${MAX_BADGE_COUNT}+` : String(count);
+  setBadge(text, "#2e7d32");
+}
+
+function getAllTabs(): Promise<chrome.tabs.Tab[]> {
+  return new Promise((resolve) => {
+    chrome.tabs.query({}, (tabs) => resolve(tabs));
   });
 }
 
@@ -106,34 +106,59 @@ function copyToClipboard(url: string): Promise<void> {
   });
 }
 
-function isHttpUrl(url: string): boolean {
-  return /^https?:\/\//i.test(url);
+function isAllowedHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return host === "youtube.com" || host === "youtu.be" || host.endsWith(".youtube.com");
+}
+
+function extractYoutubeUrl(rawUrl: string): string | null {
+  const trimmed = rawUrl.trim();
+  if (trimmed.length === 0) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (!isAllowedHost(parsed.hostname)) return null;
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+  return parsed.toString();
+}
+
+function collectYoutubeUrls(tabs: chrome.tabs.Tab[]): string[] {
+  const urls = new Set<string>();
+  for (const tab of tabs) {
+    if (!tab.url) continue;
+    const youtubeUrl = extractYoutubeUrl(tab.url);
+    if (youtubeUrl) {
+      urls.add(youtubeUrl);
+    }
+  }
+  return Array.from(urls);
 }
 
 async function captureCurrentTab(): Promise<void> {
   try {
-    const tab = await getActiveTab();
-    if (!tab.url) {
-      throw new Error("Active tab has no URL.");
-    }
-    if (typeof tab.id !== "number") {
-      throw new Error("Active tab has no id.");
-    }
-    if (!isHttpUrl(tab.url)) {
-      throw new Error("Only http/https pages can be captured.");
+    const tabs = await getAllTabs();
+    if (tabs.length === 0) {
+      throw new Error("No open tabs found.");
     }
     const settings = await getSettings();
+    const youtubeUrls = collectYoutubeUrls(tabs);
+    if (youtubeUrls.length === 0) {
+      throw new Error("No YouTube URLs found in open tabs.");
+    }
     if (settings.mode === "clipboard") {
-      await copyToClipboard(tab.url);
-      setBadge("OK", "#2e7d32");
+      await copyToClipboard(youtubeUrls.join("\n"));
+      setBadgeSuccess(youtubeUrls.length);
       return;
     }
 
     const payload: CapturePayload = {
-      url: tab.url,
+      urls: youtubeUrls,
     };
     await sendToHttp(settings.endpoint, payload);
-    setBadge("OK", "#2e7d32");
+    setBadgeSuccess(youtubeUrls.length);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     setBadge("ERR", "#b71c1c");
