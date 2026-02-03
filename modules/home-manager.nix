@@ -53,7 +53,7 @@ let
       Description = "Watch for new SRT files";
     };
     Path = {
-      PathExistsGlob = "${cfg.transcribe.watchDir}/*.srt";
+      PathChanged = cfg.transcribe.watchDir;
       Unit = "transcribe-srt.service";
     };
     Install = { WantedBy = [ "default.target" ]; };

@@ -125,5 +125,11 @@ pkgs.testers.nixosTest {
       "test -s /home/alice/Downloads/sample.md",
       timeout=30
     )
+    machine.wait_until_succeeds(
+      "su --login alice --command \"XDG_RUNTIME_DIR=/run/user/1000 " +
+      "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus " +
+      "systemctl --user show -p Result --value transcribe-srt.service | grep -qx success\"",
+      timeout=30
+    )
   '';
 }
