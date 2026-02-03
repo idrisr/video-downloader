@@ -106,13 +106,52 @@ function copyToClipboard(url: string): Promise<void> {
   });
 }
 
-function collectTabUrls(tabs: chrome.tabs.Tab[]): string[] {
+function isAllowedHost(hostname: string): boolean {
+  const host = hostname.toLowerCase();
+  return host === "youtube.com" || host === "youtu.be" || host.endsWith(".youtube.com");
+}
+
+function isYoutubeVideoUrl(parsed: URL): boolean {
+  const host = parsed.hostname.toLowerCase();
+  if (host === "youtu.be") {
+    return parsed.pathname.length > 1;
+  }
+  if (host === "youtube.com" || host.endsWith(".youtube.com")) {
+    if (parsed.pathname === "/watch") {
+      const v = parsed.searchParams.get("v");
+      return typeof v === "string" && v.trim().length > 0;
+    }
+    if (parsed.pathname.startsWith("/shorts/")) {
+      return parsed.pathname.length > "/shorts/".length;
+    }
+    return false;
+  }
+  return false;
+}
+
+function extractYoutubeUrl(rawUrl: string): string | null {
+  const trimmed = rawUrl.trim();
+  if (trimmed.length === 0) return null;
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+  if (!isAllowedHost(parsed.hostname)) return null;
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null;
+  if (!isYoutubeVideoUrl(parsed)) return null;
+  return parsed.toString();
+}
+
+function collectYoutubeUrls(tabs: chrome.tabs.Tab[]): string[] {
   const urls: string[] = [];
   for (const tab of tabs) {
     if (!tab.url) continue;
-    const trimmed = tab.url.trim();
-    if (trimmed.length === 0) continue;
-    urls.push(trimmed);
+    const youtubeUrl = extractYoutubeUrl(tab.url);
+    if (youtubeUrl) {
+      urls.push(youtubeUrl);
+    }
   }
   return urls;
 }
@@ -124,9 +163,9 @@ async function captureCurrentTab(): Promise<void> {
       throw new Error("No open tabs found.");
     }
     const settings = await getSettings();
-    const urls = collectTabUrls(tabs);
+    const urls = collectYoutubeUrls(tabs);
     if (urls.length === 0) {
-      throw new Error("No URLs found in open tabs.");
+      throw new Error("No YouTube video URLs found in open tabs.");
     }
     if (settings.mode === "clipboard") {
       await copyToClipboard(urls.join("\n"));

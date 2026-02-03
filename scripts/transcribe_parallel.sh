@@ -17,6 +17,7 @@ printf '%s\0' "${files[@]}" |
     file="$1"
     stem="${file%%.*}"
     if [ ! -e "${stem}.md" ]; then
+      echo "transcribe: ${file}"
       cat "$file" | fabric -p youtube_summary > "${stem}.md"
       mdformat --wrap 80 "${stem}.md"
     fi
