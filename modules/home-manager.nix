@@ -10,15 +10,8 @@ let
   requirePkg = pkg: pkg != null;
   missingMsg = "Set services.urlq.serverPackage or pass urlq via extraSpecialArgs.";
   inherit (lib) mkEnableOption mkIf mkOption types;
-  defaultTranscribe =
-    if urlq != null
-    then urlq.packages.${pkgs.stdenv.hostPlatform.system}.transcribe-parallel
-    else
-      pkgs.callPackage ../scripts/transcribe-parallel.nix { };
   transcribePkg =
-    if cfg.transcribe.scriptPackage != null
-    then cfg.transcribe.scriptPackage
-    else defaultTranscribe;
+    cfg.transcribe.scriptPackage;
 
   ingestScript = pkgs.writeShellScript "urlq-ingest" ''
     exec ${lib.getExe serverPkg}
@@ -72,7 +65,7 @@ in
       enable = mkEnableOption "SRT transcription path service";
       watchDir = mkOption {
         type = types.str;
-        default = "%h/Downloads";
+        default = "%h/videos";
         description = "Directory to watch for .srt files.";
       };
       scriptPackage = mkOption {

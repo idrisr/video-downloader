@@ -18,6 +18,7 @@
 , wai-extra
 , warp
 , yt-dlp
+, makeWrapper
 }:
 mkDerivation {
   pname = "urlq-server";
@@ -25,7 +26,12 @@ mkDerivation {
   src = ./.;
   isLibrary = false;
   isExecutable = true;
+  buildTools = [ makeWrapper ];
   executableSystemDepends = [ yt-dlp ];
+  postInstall = ''
+    wrapProgram $out/bin/urlq-server \
+      --prefix PATH : ${lib.makeBinPath [ yt-dlp ]}
+  '';
   executableHaskellDepends = [
     aeson
     base

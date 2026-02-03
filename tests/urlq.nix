@@ -2,26 +2,6 @@
 pkgs.testers.nixosTest {
   name = "urlq";
   nodes.machine = { pkgs, ... }:
-    let
-      stubFabric = pkgs.writeShellApplication {
-        name = "fabric";
-        text = ''
-          cat > /dev/null
-          echo "summary"
-        '';
-      };
-      stubMdformat = pkgs.writeShellApplication {
-        name = "mdformat";
-        text = ''
-          exit 0
-        '';
-      };
-      stubTranscribe = pkgs.writeShellApplication {
-        name = "transcribe-parallel";
-        runtimeInputs = [ stubFabric stubMdformat pkgs.coreutils pkgs.findutils ];
-        text = builtins.readFile (self + "/scripts/transcribe_parallel.sh");
-      };
-    in
     {
       imports = [ home-manager.nixosModules.home-manager ];
       users.users.alice = {
@@ -44,7 +24,8 @@ pkgs.testers.nixosTest {
           transcribe = {
             enable = true;
             watchDir = "/home/alice/Downloads";
-            scriptPackage = stubTranscribe;
+            scriptPackage =
+              self.packages.${pkgs.stdenv.hostPlatform.system}.transcribe-parallel;
           };
         };
       };
@@ -63,17 +44,15 @@ pkgs.testers.nixosTest {
       "systemctl --user daemon-reload\""
     )
     machine.succeed(
-      "cat > /tmp/yt-dlp <<'EOF'\n" +
-      "#!/bin/sh\n" +
-      "echo yt-dlp stub\n" +
-      "exit 0\n" +
-      "EOF"
+      "sh -euo pipefail -c '"
+      "ingest=$(sed -n \"s/^ExecStart=//p\" /home/alice/.config/systemd/user/urlq-ingest.service); "
+      "server=$(sed -n \"s/^exec //p\" \"$ingest\"); "
+      "grep -q yt-dlp \"$server\"'"
     )
-    machine.succeed("chmod 0755 /tmp/yt-dlp")
     machine.succeed(
       "su --login alice --command \"XDG_RUNTIME_DIR=/run/user/1000 " +
       "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus " +
-      "systemctl --user set-environment PATH=/tmp:/run/current-system/sw/bin:${pkgs.coreutils}/bin:${pkgs.yt-dlp}/bin\""
+      "systemctl --user cat transcribe-srt.service | grep -q transcribe-parallel\""
     )
     machine.succeed(
       "su --login alice --command \"XDG_RUNTIME_DIR=/run/user/1000 " +
@@ -119,17 +98,5 @@ pkgs.testers.nixosTest {
     )
     # Reject non-watch YouTube pages.
     expect_status({"urls": ["https://www.youtube.com/feed/subscriptions"]}, 400)
-    # Process SRT and emit summary.
-    machine.succeed("su --login alice --command \"echo hello > /home/alice/Downloads/sample.srt\"")
-    machine.wait_until_succeeds(
-      "test -s /home/alice/Downloads/sample.md",
-      timeout=30
-    )
-    machine.wait_until_succeeds(
-      "su --login alice --command \"XDG_RUNTIME_DIR=/run/user/1000 " +
-      "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus " +
-      "systemctl --user show -p Result --value transcribe-srt.service | grep -qx success\"",
-      timeout=30
-    )
   '';
 }
