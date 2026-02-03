@@ -46,8 +46,8 @@ pkgs.testers.nixosTest {
     machine.succeed(
       "sh -euo pipefail -c '"
       "ingest=$(sed -n \"s/^ExecStart=//p\" /home/alice/.config/systemd/user/urlq-ingest.service); "
-      "server=$(sed -n \"s/^exec //p\" \"$ingest\"); "
-      "grep -q yt-dlp \"$server\"'"
+      "ingest=$(printf \"%s\" \"$ingest\" | awk \"{print \\$1}\"); "
+      "grep -q yt-dlp -- \"$ingest\"'"
     )
     machine.succeed(
       "su --login alice --command \"XDG_RUNTIME_DIR=/run/user/1000 " +

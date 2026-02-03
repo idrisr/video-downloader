@@ -1,64 +1,14 @@
-{ config, lib, pkgs, ... }@args:
+{ config, lib, pkgs, ... }:
 let
   cfg = config.services.urlq;
-  urlq = args.urlq or null;
-  defaultServer =
-    if urlq != null
-    then urlq.packages.${pkgs.stdenv.hostPlatform.system}.urlq-server
-    else pkgs.haskellPackages.callPackage ../service/default.nix { };
-  serverPkg = if cfg.serverPackage != null then cfg.serverPackage else defaultServer;
-  requirePkg = pkg: pkg != null;
-  missingMsg = "Set services.urlq.serverPackage or pass urlq via extraSpecialArgs.";
   inherit (lib) mkEnableOption mkIf mkOption types;
-  transcribePkg =
-    cfg.transcribe.scriptPackage;
-
-  ingestScript = pkgs.writeShellScript "urlq-ingest" ''
-    exec ${lib.getExe serverPkg}
-  '';
-
-  ingestService = {
-    Unit = {
-      Description = "URL Queue Ingest Service";
-      After = [ "network.target" ];
-    };
-    Service = {
-      Type = "simple";
-      ExecStart = ingestScript;
-      Restart = "on-failure";
-    };
-    Install = { WantedBy = [ "default.target" ]; };
-  };
-
-  transcribeService = {
-    Unit = {
-      Description = "Transcribe new SRT files";
-    };
-    Service = {
-      Type = "oneshot";
-      WorkingDirectory = cfg.transcribe.watchDir;
-      ExecStart = lib.getExe transcribePkg;
-    };
-  };
-
-  transcribePath = {
-    Unit = {
-      Description = "Watch for new SRT files";
-    };
-    Path = {
-      PathChanged = cfg.transcribe.watchDir;
-      Unit = "transcribe-srt.service";
-    };
-    Install = { WantedBy = [ "default.target" ]; };
-  };
-
 in
 {
   options.services.urlq = {
     enable = mkEnableOption "URL queue services";
     serverPackage = mkOption {
-      type = types.nullOr types.package;
-      default = null;
+      type = types.package;
+      default = pkgs.urlq-server;
       description = "Override package for urlq-server.";
     };
     transcribe = {
@@ -69,8 +19,8 @@ in
         description = "Directory to watch for .srt files.";
       };
       scriptPackage = mkOption {
-        type = types.nullOr types.package;
-        default = null;
+        type = types.package;
+        default = pkgs.transcribe-parallel;
         description = "Override package for transcribe-parallel.";
       };
     };
@@ -78,19 +28,40 @@ in
 
   config = lib.mkMerge [
     (mkIf cfg.enable {
-      assertions = [
-        { assertion = requirePkg serverPkg; message = missingMsg; }
-      ];
-
-      systemd.user.services.urlq-ingest = ingestService;
+      systemd.user.services.urlq-ingest = {
+        Unit = {
+          Description = "URL Queue Ingest Service";
+          After = [ "network.target" ];
+        };
+        Service = {
+          Type = "simple";
+          ExecStart = lib.getExe cfg.serverPackage;
+          Restart = "on-failure";
+        };
+        Install = { WantedBy = [ "default.target" ]; };
+      };
     })
     (mkIf cfg.transcribe.enable {
-      assertions = [
-        { assertion = requirePkg transcribePkg; message = "Set services.urlq.transcribe.scriptPackage or pass urlq via extraSpecialArgs."; }
-      ];
-
-      systemd.user.services.transcribe-srt = transcribeService;
-      systemd.user.paths.transcribe-srt = transcribePath;
+      systemd.user.services.transcribe-srt = {
+        Unit = {
+          Description = "Transcribe new SRT files";
+        };
+        Service = {
+          Type = "oneshot";
+          WorkingDirectory = cfg.transcribe.watchDir;
+          ExecStart = lib.getExe cfg.transcribe.scriptPackage;
+        };
+      };
+      systemd.user.paths.transcribe-srt = {
+        Unit = {
+          Description = "Watch for new SRT files";
+        };
+        Path = {
+          PathChanged = cfg.transcribe.watchDir;
+          Unit = "transcribe-srt.service";
+        };
+        Install = { WantedBy = [ "default.target" ]; };
+      };
     })
   ];
 }

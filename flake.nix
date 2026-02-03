@@ -12,7 +12,10 @@
   outputs = { self, nixpkgs, home-manager }:
     let
       system = "x86_64-linux";
-      pkgs = import nixpkgs { inherit system; };
+      pkgs = import nixpkgs {
+        inherit system;
+        overlays = [ self.overlays.default ];
+      };
       urlqTest = import ./tests/urlq.nix { inherit pkgs self home-manager; };
       urlqTestDriver = urlqTest.driver or urlqTest;
       urlqTestApp = pkgs.writeShellApplication {
@@ -23,15 +26,19 @@
       };
     in
     {
+      overlays.default = final: prev: {
+        urlq-server = prev.haskellPackages.callPackage ./service/default.nix { };
+        transcribe-parallel = prev.callPackage ./scripts/transcribe-parallel.nix { };
+        browser-extension = prev.callPackage ./browser-extension/package.nix { };
+      };
+
       lib.urlq = {
         homeManagerModule = import ./modules/home-manager.nix;
       };
 
       packages.${system} =
         rec {
-          urlq-server = pkgs.haskellPackages.callPackage ./service/default.nix { };
-          transcribe-parallel = pkgs.callPackage ./scripts/transcribe-parallel.nix { };
-          browser-extension = pkgs.callPackage ./browser-extension/package.nix { };
+          inherit (pkgs) urlq-server transcribe-parallel browser-extension;
           default = browser-extension;
         };
 
