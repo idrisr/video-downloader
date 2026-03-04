@@ -30,6 +30,9 @@
         urlq-server = prev.haskellPackages.callPackage ./service/default.nix { };
         transcribe-parallel = prev.callPackage ./scripts/transcribe-parallel.nix { };
         browser-extension = prev.callPackage ./browser-extension/package.nix { };
+        browser-extension-xpi = prev.callPackage ./browser-extension/xpi.nix {
+          browser-extension = final.browser-extension;
+        };
       };
 
       lib.urlq = {
@@ -38,9 +41,12 @@
 
       packages.${system} =
         rec {
-          inherit (pkgs) urlq-server transcribe-parallel browser-extension;
-          default = browser-extension;
+          inherit (pkgs) urlq-server transcribe-parallel browser-extension
+            browser-extension-xpi;
+          default = browser-extension-xpi;
         };
+
+      formatter.${system} = pkgs.nixpkgs-fmt;
 
       apps.${system} = rec {
         default = urlq-server;
@@ -60,8 +66,8 @@
 
       checks.${system} = {
         urlq = urlqTest;
-        inherit (self.packages.${system}) browser-extension urlq-server
-          transcribe-parallel;
+        inherit (self.packages.${system}) browser-extension browser-extension-xpi
+          urlq-server transcribe-parallel;
       };
     };
 }

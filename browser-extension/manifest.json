@@ -13,7 +13,10 @@
   ],
   "browser_specific_settings": {
     "gecko": {
-      "id": "urlq@local"
+      "id": "urlq@idrisraja.com",
+      "data_collection_permissions": {
+        "required": ["browsingActivity"]
+      }
     }
   },
   "browser_action": {
