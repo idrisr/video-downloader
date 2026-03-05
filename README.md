@@ -32,7 +32,7 @@ Use the module and rely on the overlay-provided packages:
 ```nix
 { inputs, ... }:
 {
-  imports = [ inputs.urlq.lib.urlq.homeManagerModule ];
+  imports = [ inputs.urlq.homeManagerModules.default ];
   services.urlq.enable = true;
   services.urlq.transcribe.enable = true;
 }
